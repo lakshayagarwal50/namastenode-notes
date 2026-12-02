@@ -159,6 +159,19 @@ sequenceDiagram
     end
 ```
 
+<details>
+<summary><b>Walkthrough:</b> Hashing at signup, comparing at login</summary>
+
+1. **Arrows 1–2: signup request and validation.** The password arrives in plain text (protected in transit only by HTTPS). The API validates it first, so weak passwords are rejected before any expensive hashing.
+2. **Arrow 3: `bcrypt.hash(password, 10)`.** bcrypt generates a **random salt** and runs a deliberately slow function 2¹⁰ times.
+3. **Arrow 4: the hash string.** The result contains the algorithm, cost, salt **and** hash, for example `$2b$10$<salt><hash>`. The original password can't be recovered from it.
+4. **Arrow 5: store only the hash.** The plain password is never saved or logged. A database leak exposes only hashes that are slow to attack.
+5. **Arrows 6–8: login lookup.** The user sends email and password again. The API finds the user by email and gets the stored hash.
+6. **Arrows 9–10: `bcrypt.compare`.** bcrypt reads the salt and cost **from the stored hash**, hashes the typed password the same way, and checks whether the results match. No decryption happens anywhere.
+7. **Arrow 11: the answer.** A match means `200` (and a JWT, see the next chapter). Otherwise `401 "Invalid credentials"`, the same message for a wrong email or a wrong password.
+
+</details>
+
 > [!TIP]
 > On login failure, answer **"Invalid credentials"** whether the email or the password was wrong. Saying *"email not found"* tells attackers which emails are registered.
 

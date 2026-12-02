@@ -160,6 +160,19 @@ flowchart TD
     G --> Z
 ```
 
+<details>
+<summary><b>Walkthrough:</b> What require() does, step by step</summary>
+
+1. **Start: `require('./myModule')`.** Your code asks for a module. `require` is a normal function that Node passes into every CommonJS file.
+2. **Cache check first.** Node looks in `require.cache`. If the module was loaded before, it returns the **same `module.exports` object** immediately, without reading or running the file again.
+3. **1. Resolve.** For a new module, Node works out the absolute file path: core module → relative or absolute path (trying `.js`, `.json`, `.node`, `index.js`) → `node_modules` folders up the tree.
+4. **2. Load.** The file's text is read from disk.
+5. **3. Wrap.** Node wraps the code in a function `(exports, require, module, __filename, __dirname) => { ... }`. That's why variables in a module are **private**, and where those five "globals" come from.
+6. **4. Evaluate.** V8 runs the wrapper function. Whatever your code puts on `module.exports` becomes the module's public value.
+7. **5. Cache.** The module is stored in `require.cache`, then `module.exports` is returned. Any later `require` of the same file takes the shortcut from step 2, so **top-level code runs only once**.
+
+</details>
+
 
 ## Conclusion
 

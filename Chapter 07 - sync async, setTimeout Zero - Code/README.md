@@ -190,6 +190,18 @@ sequenceDiagram
     S->>S: console.log("call me ASAP")
 ```
 
+<details>
+<summary><b>Walkthrough:</b> Why "call me ASAP" prints last</summary>
+
+1. **Arrow 1.** `console.log("Hello world")` runs immediately on the call stack. It's plain synchronous code.
+2. **Arrow 2.** `setTimeout(cb, 0)` doesn't run `cb`. It **registers a timer** with libuv (a 0 delay becomes 1 ms) and returns right away. The callback now waits outside the call stack.
+3. **Arrows 3–4.** `mulFn(a, b)` and the second `console.log` run synchronously. Nothing can interrupt them: JavaScript runs each piece of code to completion.
+4. **The stack empties.** The main script has finished. Only now can the event loop start processing queued work.
+5. **Arrow 5.** The event loop reaches the **timers phase**, sees the 1 ms timer has expired, and takes its callback.
+6. **Arrows 6–7.** The callback is pushed onto the now-empty call stack and prints *"call me ASAP"*. **Lesson:** `setTimeout(fn, 0)` means "after the current code and when the loop gets to timers", never "right now".
+
+</details>
+
 ## Summary
 
 - **Synchronous Code**: Operations like `readFileSync`, `console.log`, and `mulFn` execute sequentially and block the main thread.

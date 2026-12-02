@@ -102,5 +102,17 @@ flowchart LR
     C2(["Client"]) --> GW
 ```
 
+<details>
+<summary><b>Walkthrough:</b> Monolith vs. microservices: how a request travels</summary>
+
+1. **Monolith (left).** Users, Payments and Notifications are **modules inside one application**. They call each other with normal function calls, which are fast and simple.
+2. **One database.** All modules share one database, so a single transaction can update users and payments together.
+3. **One deploy.** Any change, however small, means redeploying the whole app. Scaling means running more copies of the **whole** app.
+4. **Microservices (right).** Each service is a **separate application** with its own codebase, deploys and usually **its own database**. The client calls an **API gateway**, which routes the request to the right service.
+5. **Services communicate over the network.** Instead of a function call, Payments publishes an **event** ("payment succeeded") to a **message queue**. Notifications reads it whenever it's ready. If Notifications is down, the event waits in the queue instead of failing the payment.
+6. **The trade-off.** You can scale and deploy each service independently, but every arrow is now a network call that can be slow or fail. You need timeouts, retries, monitoring and tracing, which a monolith doesn't need.
+
+</details>
+
 ## Conclusion
 Choosing between Monolith and Microservices depends on project size, team structure, and specific requirements. Monolith architecture is simpler for smaller projects, while Microservices offer greater flexibility and scalability for larger, complex projects.

@@ -132,6 +132,18 @@ stateDiagram-v2
     rejected --> [*]
 ```
 
+<details>
+<summary><b>Walkthrough:</b> The states a connection request can be in</summary>
+
+1. **Start: no request.** User A sees user B in the feed. There's no document between them yet.
+2. **A swipes right → `interested`.** The send API creates a ConnectionRequest `{ fromUserId: A, toUserId: B, status: 'interested' }`. It now appears in B's *received requests*.
+3. **A swipes left → `ignored`.** Also saved as a document, so B never appears in A's feed again. It's a **final** state: B is never notified.
+4. **B reviews: `accepted`.** Only the **receiver** can review, and only while the status is `interested`. Accepting makes it a connection for both users.
+5. **B reviews: `rejected`.** Also final. The request disappears from B's list.
+6. **Why model it this way.** Every allowed move is a rule your API enforces: *send* accepts only `ignored` / `interested`, and *review* accepts only `accepted` / `rejected` on an `interested` request addressed to the logged-in user. Anything else is a `400`.
+
+</details>
+
 Only `ignored` and `interested` can be **created** (send API); only an `interested` request can be **reviewed** (accept/reject API), and only by its receiver.
 
 ## 4. Indexing in MongoDB

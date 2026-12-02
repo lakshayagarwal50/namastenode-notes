@@ -204,5 +204,17 @@ flowchart LR
     V -- "yes" --> DB[("MongoDB<br/>users collection<br/>{_id, ..., __v: 0}")]
 ```
 
+<details>
+<summary><b>Walkthrough:</b> From schema to a saved document</summary>
+
+1. **Schema.** `new mongoose.Schema({...})` describes the **shape** of a document: field names, types, defaults and rules like `required` or `minLength`. MongoDB itself doesn't enforce this; Mongoose does, in your app.
+2. **Model.** `mongoose.model('User', schema)` creates a **class** tied to the `users` collection. Queries like `User.find()` live on the model.
+3. **Document.** `new User({...})` creates an **instance in memory**. Mongoose already generates the `_id` here, before anything goes to the database, and casts values to the schema types (for example `"22"` becomes `22` for a Number).
+4. **`save()` validates first.** Mongoose checks every rule in the schema. Nothing is sent to MongoDB until validation passes.
+5. **Invalid → `ValidationError`.** The promise rejects with details for each failing field. Catch it and return a `400` to the client.
+6. **Valid → stored.** The document is written to the `users` collection with its `_id` and `__v: 0` (Mongoose's version key).
+
+</details>
+
 > [!NOTE]
 > Mongoose turns the model name `'User'` into the collection name **`users`** (lowercase + plural). That's why you see `users` in Compass, not `User`.

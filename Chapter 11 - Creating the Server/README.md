@@ -133,4 +133,16 @@ sequenceDiagram
     N-->>B: 200 "server Created"
 ```
 
+<details>
+<summary><b>Walkthrough:</b> One HTTP request, from browser to Node and back</summary>
+
+1. **Arrow 1: TCP handshake.** Before any HTTP, the browser and the server's operating system open a **TCP connection** (SYN, SYN-ACK, ACK) to the server's IP and port 3000. For HTTPS, a TLS handshake follows.
+2. **Arrow 2: the request.** The browser sends text like `GET /getSecretData HTTP/1.1` plus headers. The OS sees port 3000 and hands the data to the process listening there: your Node server.
+3. **Arrow 3: your callback runs.** Node parses the HTTP text into a `req` object and calls the function you passed to `http.createServer(...)`, together with a `res` object for the reply.
+4. **Arrow 4: the response.** `res.end(...)` sends a status line, headers and body back over the **same connection**.
+5. **Keep-alive.** The connection is **not** closed. HTTP/1.1 keeps it open so the next request skips the handshake.
+6. **Arrows 5–6: the next request.** `GET /` travels over the existing connection, and the server replies with *"server Created"*. Fewer handshakes means faster pages.
+
+</details>
+
 `We use Express to create a server. Express is a framework built on top of Node.js that makes our lives easier`.

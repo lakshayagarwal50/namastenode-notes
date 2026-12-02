@@ -71,6 +71,18 @@ sequenceDiagram
     Note over UI,S: Next visit to /connections fetches<br/>the new connection from the API
 ```
 
+<details>
+<summary><b>Walkthrough:</b> Accepting a request: server first, then UI</summary>
+
+1. **Arrow 1.** The user clicks **Accept** on a request card.
+2. **Arrow 2.** The page calls `POST /request/review/accepted/:requestId` (the review API from Chapter S2 13) with credentials.
+3. **Arrow 3.** The backend checks ownership and status, saves `accepted` and returns `200`.
+4. **Arrow 4.** Only **after** success, the component dispatches `removeRequest(requestId)` to the Redux store.
+5. **Arrow 5.** Redux updates the `requests` slice and every component using it **re-renders** without the accepted card. There's no page reload and no refetch.
+6. **The new connection.** The Connections page fetches `/user/connections` when you open it, so the accepted user shows up there. The server is always the source of truth, and Redux is a fast local copy of it.
+
+</details>
+
 > [!TIP]
 > Update Redux **after** the API call succeeds (as above). If you remove the request first and the API then fails, the UI shows a state the server doesn't have.
 

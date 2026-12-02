@@ -117,6 +117,18 @@ sequenceDiagram
     end
 ```
 
+<details>
+<summary><b>Walkthrough:</b> Reviewing a request: who may do what</summary>
+
+1. **Arrow 1.** User B calls `POST /request/review/accepted/66ab...` with the action and the request ID in the URL.
+2. **Arrow 2: `userAuth`.** The JWT cookie proves the caller is **B**. The logged-in user comes from the token, never from the URL or body, so it can't be faked.
+3. **Arrow 3: validate the status.** Only `accepted` or `rejected` are allowed here. Anything else stops with `400` before touching the database.
+4. **Arrow 4: one query, three checks.** `findOne({ _id: requestId, toUserId: B, status: 'interested' })` checks that the request exists, is **addressed to B** (A can't accept their own request) and is **still pending**.
+5. **Arrows 5–7: found.** Update the status, `save()` (which also runs the enum validator) and return `200`.
+6. **Arrow 8: not found.** A wrong ID, someone else's request, or one already reviewed all give the same `404`, which doesn't reveal which check failed.
+
+</details>
+
 ## Key Concepts
 
 ### 1. `ref` and `populate` in Mongoose
@@ -296,6 +308,18 @@ flowchart LR
     R1 -- ".populate('fromUserId', 'firstName lastName')" --> Q2["second query:<br/>User.find({ _id: { $in: [...] } })"]
     Q2 --> R2["{ fromUserId: { _id: '66a1',<br/>firstName: 'Akshay', lastName: 'Saini' },<br/>toUserId: ObjectId('66b2'), ... }"]
 ```
+
+<details>
+<summary><b>Walkthrough:</b> What populate() actually does</summary>
+
+1. **The query.** `ConnectionRequest.find(...)` returns request documents.
+2. **Raw result.** `fromUserId` and `toUserId` are just **ObjectIds**: references, like foreign keys, with no name or photo.
+3. **`.populate('fromUserId', 'firstName lastName')`.** Because the schema says `ref: 'User'`, Mongoose knows these IDs point to the `users` collection.
+4. **A second query.** Mongoose collects every `fromUserId` and runs **one** extra query, `User.find({ _id: { $in: [...] } })`, selecting only the requested fields.
+5. **Stitched together.** It replaces each ID with the matching user object in memory. Your API can now return names and photos without writing the join yourself.
+6. **Cost.** Each populated path is one more database round trip. That's fine for a page of results; for heavy reports, use MongoDB's `$lookup` to join inside the database.
+
+</details>
 
 > [!NOTE]
 > `populate` is **not a join** inside MongoDB. Mongoose runs a **second query** and stitches the results together in Node. It's convenient, but each populated path costs an extra round trip; for heavy reporting queries, MongoDB's `$lookup` aggregation does the join in the database.

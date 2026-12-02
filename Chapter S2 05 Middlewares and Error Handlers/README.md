@@ -296,3 +296,16 @@ flowchart LR
     M1 -- "next(err)" --> E
     E --> ER(["500 Response"])
 ```
+
+<details>
+<summary><b>Walkthrough:</b> A request passing through Express middleware</summary>
+
+1. **Request arrives.** Express builds `req` and `res` and starts at the **top of the middleware stack**, in the order you registered things.
+2. **Logger (`app.use`).** Runs for every request, logs the method and URL, then calls `next()` to pass control on. Without `next()` the request would stop here.
+3. **Auth middleware (`app.use('/admin')`).** Runs only for paths starting with `/admin`. It **decides**: if the user isn't authorized it sends `401` and **does not call `next()`**, so the chain stops.
+4. **Authorized → `next()`.** Control moves to the route handler that matches the method and path exactly (`GET /admin/getAllData`).
+5. **Route handler.** Does the real work and sends the response with `res.send()`. One response per request, no more.
+6. **Something goes wrong.** If any middleware or handler throws or calls `next(err)`, Express **skips all normal middleware** and jumps straight to the **error handler**, the one with four parameters `(err, req, res, next)`.
+7. **Error handler.** Logs the error and sends a friendly `500` response instead of crashing or leaking a stack trace.
+
+</details>

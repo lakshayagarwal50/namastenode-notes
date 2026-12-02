@@ -87,6 +87,18 @@ flowchart TD
     OUT -.-> F["/ (feed)"]
 ```
 
+<details>
+<summary><b>Walkthrough:</b> Layout routes with Outlet</summary>
+
+1. **`<BrowserRouter>`** connects React Router to the browser's address bar using the History API, so URLs change **without reloading** the page.
+2. **`<Routes>`** looks at the current URL and picks the matching `<Route>`.
+3. **Parent route `/` renders `<Body />`.** Body is a **layout**: the parts every page shares.
+4. **NavBar and Footer** are rendered by Body, so they stay on screen while you move between pages.
+5. **`<Outlet />`** is a placeholder inside Body. React Router fills it with the **child route** that matches the URL.
+6. **Child routes.** `/login`, `/profile` and the feed render **inside** the Outlet. Changing the page swaps only that middle section. The layout is never rebuilt, which keeps navigation fast and state (like Redux data) intact.
+
+</details>
+
 ## 🎯 Next Steps  
 
 - **Authentication Pages**: Develop **Login & Signup** pages for user authentication.  

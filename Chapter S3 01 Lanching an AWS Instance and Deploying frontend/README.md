@@ -204,6 +204,18 @@ sequenceDiagram
     N-->>B: try_files falls back to index.html
 ```
 
+<details>
+<summary><b>Walkthrough:</b> Serving the React build from EC2</summary>
+
+1. **Arrow 1.** A visitor types the instance's public IP. The browser opens a connection to port **80** (HTTP's default port).
+2. **Arrow 2: security group.** AWS's virtual firewall checks its **inbound rules** before traffic reaches your server. Port 80 is allowed, so the packet goes through. Any port without a rule is silently dropped.
+3. **Arrow 3: Nginx serves `index.html`.** Nginx, a very fast static file server, returns the built `index.html` from `/var/www/html`. Node.js isn't involved: the frontend is just files.
+4. **Arrows 4–5: the bundle.** `index.html` references hashed files like `assets/index-a1b2.js`. Nginx serves those too, and the browser runs the React app.
+5. **React Router takes over.** Clicking links changes the URL **inside the browser** with the History API. No new requests go to Nginx for pages.
+6. **Arrows 6–7: refresh on `/profile`.** A refresh asks Nginx for a file called `/profile`, which doesn't exist. `try_files ... /index.html` returns `index.html` instead, React loads, and the router shows the profile page. Without it you'd get a 404.
+
+</details>
+
 ## 🎯 **Next Steps**
 
 -   **Deploy the Backend on AWS**: Set up the backend and database.  

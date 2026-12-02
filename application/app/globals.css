@@ -157,6 +157,39 @@
   }
 }
 
+/* Collapsible desktop sidebar: <html class="sidebar-collapsed"> shrinks it to a
+   rail and gives the reading column more width and slightly larger text. */
+.desktop-sidebar {
+  transition: width 200ms ease;
+}
+.sidebar-rail {
+  display: none;
+}
+@media (min-width: 768px) {
+  html.sidebar-collapsed .desktop-sidebar {
+    width: 3.25rem;
+    overflow-y: hidden;
+  }
+  html.sidebar-collapsed .sidebar-rail {
+    display: flex;
+  }
+  html.sidebar-collapsed .sidebar-full {
+    display: none;
+  }
+  html.sidebar-collapsed .chapter-container {
+    max-width: 84rem;
+  }
+  /* :not(...) keeps Mermaid's own <p> labels at the size they were measured at */
+  html.sidebar-collapsed .chapter-article :is(p, li, td, th, blockquote):not(.mermaid-diagram *) {
+    font-size: 1.0625rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desktop-sidebar {
+    transition: none;
+  }
+}
+
 /* Mermaid flow diagrams: dashes travel along edges to show direction of flow */
 @layer components {
   .mermaid-diagram svg {

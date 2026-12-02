@@ -118,6 +118,18 @@ flowchart LR
     PR -. "userAuth middleware first" .-> PR
 ```
 
+<details>
+<summary><b>Walkthrough:</b> How Express routers divide up the app</summary>
+
+1. **Incoming request.** Every request first enters `app.js`.
+2. **Global middleware.** `express.json()` parses bodies and `cookieParser()` parses cookies **once**, for every router below.
+3. **Routers are tried in order.** `app.use('/', authRouter)` and the others are checked in registration order. The first router with a matching route handles the request; non-matching routers just pass it on.
+4. **authRouter** handles identity: signup, login and logout. These routes are public (no `userAuth`), since you can't be logged in before logging in.
+5. **profileRouter, requestRouter, userRouter** each own one area of the app. Their routes put **`userAuth`** first, so a request without a valid JWT never reaches the handler.
+6. **Why bother.** Each file stays small and focused, related routes live together, and `app.js` reads like a table of contents for the whole API.
+
+</details>
+
 ### Benefits of Using Express Router:
 - **Modularity**: Separate files for each router improve code organization and readability.
 - **Scalability**: Easier to maintain and expand as the application grows.

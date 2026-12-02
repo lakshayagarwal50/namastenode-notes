@@ -114,6 +114,17 @@ flowchart LR
     AUTH & PROF & REQ & USER --> DB[("MongoDB<br/>User,<br/>ConnectionRequest")]
 ```
 
+<details>
+<summary><b>Walkthrough:</b> DevTinder's high-level design</summary>
+
+1. **Browser.** The React app runs in the user's browser. It only shows UI and calls APIs. It never talks to the database directly.
+2. **HTTP + JSON with a cookie.** Every API call carries JSON data, and the browser automatically attaches the **JWT cookie** that identifies the logged-in user.
+3. **Express API.** One Node.js application receives every request and routes it to a group of endpoints.
+4. **Four API groups.** **Auth** (signup/login/logout), **Profile** (view/edit), **Requests** (send/review a connection) and **User** (connections, received requests, feed). These become the four Express routers in Chapter S2 11.
+5. **MongoDB.** Every group reads and writes two collections: **User** (profiles) and **ConnectionRequest** (who sent what to whom, and the status). That's the whole data model, which is why the LLD fits on one page.
+
+</details>
+
 ## Next Steps
 1. Finalize the database schema and API design.
 2. Implement the backend services for the listed APIs.

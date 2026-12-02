@@ -88,6 +88,19 @@ timeline
     2019 : JS Foundation + Node.js Foundation form OpenJS Foundation
 ```
 
+<details>
+<summary><b>Walkthrough:</b> Node.js history, year by year</summary>
+
+1. **2009: the idea.** Ryan Dahl combined Google's fast **V8** engine with an **event loop** and non-blocking I/O. The goal was a server that doesn't need a thread per connection, so it stays efficient with thousands of open connections.
+2. **2010: npm and Joyent.** Isaac Schlueter released **npm**, which made sharing code trivial. That's the main reason Node's ecosystem grew so fast. Joyent hired Ryan and sponsored development.
+3. **2011: Windows.** Microsoft and Joyent ported Node to Windows. To do that, the team built **libuv**, the cross-platform layer for async I/O that Node still runs on today.
+4. **2012: new leadership.** Ryan Dahl stepped back and Isaac Schlueter became project lead.
+5. **2014: the fork.** Contributors unhappy with slow releases and corporate control forked Node as **io.js**, which shipped faster and used newer V8 versions.
+6. **2015: reunion.** The projects merged under the neutral **Node.js Foundation**. Node 4.0 combined both codebases, which is why version numbers jump from 0.12 to 4.
+7. **2019: OpenJS Foundation.** The Node.js and JS Foundations merged. Node is now governed openly alongside projects like jQuery, webpack and Electron.
+
+</details>
+
 ### **7. Present and Future of Node.js**  
 - Node.js continues to evolve with strong community support, making it one of the most popular JavaScript runtimes.  
 - Its ecosystem, powered by **NPM**, provides a vast collection of libraries for building scalable and efficient applications.  

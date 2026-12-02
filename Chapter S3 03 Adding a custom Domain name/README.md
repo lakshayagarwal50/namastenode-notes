@@ -71,5 +71,17 @@ sequenceDiagram
     CF-->>B: response (cached / protected by Cloudflare)
 ```
 
+<details>
+<summary><b>Walkthrough:</b> From a domain name to your server</summary>
+
+1. **Arrow 1.** The browser needs an IP for `devtinder.example.com`, so it asks a **DNS resolver** (from your ISP, or one like 1.1.1.1 / 8.8.8.8).
+2. **Arrow 2: who is in charge?** The resolver learns from the `.com` registry that the domain's **name servers** are Cloudflare's. You set this at GoDaddy, which is why changing name servers moves DNS control to Cloudflare.
+3. **Arrows 3–4: the A record.** Cloudflare answers with an IP. If the record is **proxied** (orange cloud), it's a Cloudflare edge IP, not your EC2 IP, which keeps your server's address hidden.
+4. **Arrow 5: HTTPS to Cloudflare.** The browser connects to the nearest Cloudflare data centre, which handles TLS, caching and DDoS protection.
+5. **Arrow 6: Cloudflare → EC2.** Cloudflare forwards the request to your **Elastic IP**. With SSL mode **Full (strict)**, this hop is encrypted too.
+6. **Arrows 7–8: the response.** Nginx responds and Cloudflare passes it back (caching static files for next time). Resolvers also cache DNS answers for the record's **TTL**, which is why DNS changes take time to spread.
+
+</details>
+
 ## 🔥 Conclusion  
 Domain mapping is now in progress using **Cloudflare and GoDaddy**. This step is essential for making DevTinder publicly available through a branded URL. The next focus will be on DNS record configuration and secure HTTPS setup. still some steps to do🌐🚀

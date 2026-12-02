@@ -278,4 +278,16 @@ sequenceDiagram
     E-->>C: 200 "User added successfully"
 ```
 
+<details>
+<summary><b>Walkthrough:</b> Lifecycle of POST /signup</summary>
+
+1. **Arrow 1.** Postman (or the frontend) sends `POST /signup` with a **JSON body** and the header `Content-Type: application/json`.
+2. **Arrow 2: `express.json()`.** This middleware reads the raw request body and **parses** it into `req.body`. Without it, `req.body` is `undefined`; that's the most common beginner bug.
+3. **Arrow 3.** The handler creates a Mongoose document from the data and calls `save()`.
+4. **Arrow 4: validation.** Mongoose checks the schema rules (`required`, `minLength`, custom validators). A failure rejects here, and the `catch` block sends `400`.
+5. **Arrows 5–6.** The valid document is sent to MongoDB as an insert, and MongoDB confirms it.
+6. **Arrows 7–8.** `save()` resolves with the saved document, and Express sends `200 "User added successfully"`. Each layer does one job: Express handles HTTP, Mongoose handles rules, MongoDB handles storage.
+
+</details>
+
 This README is part of the DevTinder backend documentation. Expand upon these notes as you dive deeper into API handling and database management.

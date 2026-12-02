@@ -128,6 +128,19 @@ flowchart LR
     P -. "restarts on crash,<br/>pm2 startup on reboot" .-> E
 ```
 
+<details>
+<summary><b>Walkthrough:</b> Production architecture on one EC2 server</summary>
+
+1. **Browser → Nginx on port 80.** All public traffic enters through **Nginx**, the only public entry point. Later it also terminates HTTPS on 443.
+2. **`/` → static files.** Requests for pages and assets are answered straight from `/var/www/html` (the React build). That's very fast and never touches Node.
+3. **`/api/*` → reverse proxy.** Requests starting with `/api` are forwarded to `http://localhost:3000/`. The trailing slash **strips `/api`**, so Express sees `/login`, not `/api/login`.
+4. **Same origin, no CORS.** The frontend and API are now both served from the same host, so the browser treats API calls as same-origin and cookies just work.
+5. **PM2 keeps Node alive.** PM2 starts the Express app, restarts it if it crashes, keeps logs, and (with `pm2 startup` + `pm2 save`) brings it back after a reboot.
+6. **Node.js + Express on localhost:3000.** Reachable **only from inside the server** through Nginx. Port 3000 doesn't need to be open publicly.
+7. **MongoDB Atlas.** Express connects out over TLS to Atlas, which allows the server's (Elastic) IP in its Network Access list.
+
+</details>
+
 ## 🎯 Next Steps  
 
 - Enable **HTTPS with SSL** for secure API communication.  

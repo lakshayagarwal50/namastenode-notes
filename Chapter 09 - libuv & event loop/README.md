@@ -54,6 +54,20 @@ flowchart TD
     end
 ```
 
+<details>
+<summary><b>Walkthrough:</b> One full turn of the event loop</summary>
+
+1. **timers.** The loop runs callbacks from `setTimeout` / `setInterval` whose time has passed. The delay is a **minimum**, not an exact time.
+2. **pending callbacks.** A few system-level I/O callbacks that were deferred from the previous turn (for example some TCP error reports) run here. You rarely notice this phase.
+3. **idle, prepare.** Internal bookkeeping for libuv. No user code runs here.
+4. **poll.** The heart of the loop. It runs I/O callbacks (file reads finished, data arrived on a socket). If nothing else is scheduled, the loop **waits here** for new events instead of spinning the CPU.
+5. **check.** Runs `setImmediate` callbacks. Because check comes right after poll, `setImmediate` inside an I/O callback always runs before a `setTimeout(..., 0)` set at the same time.
+6. **close callbacks.** Cleanup handlers such as `socket.on('close')` run here.
+7. **Loop or exit.** If timers, sockets, servers or pending operations remain, the loop goes back to **timers**. If nothing is pending, **the process exits**.
+8. **Microtasks (the box at the top).** After **every single callback** in any phase, Node first empties the `process.nextTick` queue, then the Promise queue. That's why `nextTick` and `.then` run before the next timer or I/O callback.
+
+</details>
+
 Try it:
 
 ```javascript

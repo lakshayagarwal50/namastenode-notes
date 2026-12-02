@@ -42,6 +42,19 @@ sequenceDiagram
     A-->>B: 401 Unauthorized
 ```
 
+<details>
+<summary><b>Walkthrough:</b> JWT authentication with cookies, end to end</summary>
+
+1. **Arrows 1–2: login.** The browser sends email and password. The API finds the user and checks the password with bcrypt.
+2. **Arrow 3: `jwt.sign`.** The server creates a token: `header.payload.signature`. The payload holds `{ _id, iat, exp }`. The signature is an HMAC made with the server's **secret**, so only the server can produce valid tokens.
+3. **Arrow 4: `Set-Cookie`.** The token goes back in a cookie with `HttpOnly` (JavaScript can't read it), `Secure` (HTTPS only) and `SameSite` (not sent from other sites). The browser stores it.
+4. **Arrow 5: automatic sending.** On every later request to the same site, the browser **attaches the cookie by itself**. Your frontend code doesn't handle the token at all.
+5. **Arrows 6–7: verify.** `cookie-parser` puts the token in `req.cookies`. The `userAuth` middleware calls `jwt.verify`, which recomputes the signature with the secret and checks `exp`. Any change to the payload breaks the signature.
+6. **Arrows 8–9: load the user.** The verified `_id` is used to fetch the user, which is attached as `req.user`, and the handler responds. There's no server-side session store: the token itself proves identity (*stateless*).
+7. **Arrows 10–11: rejection.** An expired, forged or missing token fails verification and the API returns `401`. The frontend then redirects to the login page.
+
+</details>
+
 ## 2. Cookies
 
 ### What are Cookies?

@@ -12,6 +12,7 @@ const shortcuts = [
   { keys: ['Esc'], description: 'Close modal / search' },
   { keys: ['?'], description: 'Open keyboard shortcuts' },
   { keys: ['b'], description: 'Bookmark current chapter' },
+  { keys: ['['], description: 'Collapse / expand sidebar' },
 ]
 
 export function ShortcutsModal({ onClose }: ShortcutsModalProps) {

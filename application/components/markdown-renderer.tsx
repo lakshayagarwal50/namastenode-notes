@@ -63,46 +63,53 @@ function extractText(node: ReactNode): string {
   return ''
 }
 
+// A diagram's walkthrough is a <details> block placed right after its
+// ```mermaid fence. GitHub shows it as a collapsible section; the site moves
+// it into the diagram's full-screen view instead of rendering it inline.
+const WALKTHROUGH_RE = /\s*<details>\s*<summary>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>[ \t]*\n?/y
+
+function stripTags(html: string): string {
+  return html.replace(/<[^>]+>/g, '').replace(/^\s*Walkthrough:\s*/i, '').trim()
+}
+
 async function highlightCodeBlocks(markdown: string): Promise<string> {
   const fenceRe = /^```(\w*)\n([\s\S]*?)^```/gm
-  const blocks: Array<{ placeholder: string; replacement: string }> = []
+  let result = ''
+  let last = 0
 
   let match: RegExpExecArray | null
   while ((match = fenceRe.exec(markdown)) !== null) {
     const lang = match[1] || 'text'
     const code = match[2].replace(/\n$/, '')
-    const placeholder = `%%SHIKI_BLOCK_${blocks.length}%%`
+    let end = fenceRe.lastIndex
+    let replacement: string
 
     if (lang === 'mermaid') {
-      blocks.push({
-        placeholder,
-        replacement: `<div data-mermaid="${encodeURIComponent(code)}"></div>`,
-      })
-      continue
+      let attrs = `data-mermaid="${encodeURIComponent(code)}"`
+      WALKTHROUGH_RE.lastIndex = end
+      const walk = WALKTHROUGH_RE.exec(markdown)
+      if (walk) {
+        attrs += ` data-title="${encodeURIComponent(stripTags(walk[1]))}"`
+        attrs += ` data-steps="${encodeURIComponent(walk[2].trim())}"`
+        end = WALKTHROUGH_RE.lastIndex
+        fenceRe.lastIndex = end
+      }
+      replacement = `<div ${attrs}></div>\n`
+    } else {
+      try {
+        const htmlLight = await codeToHtml(code, { lang, theme: 'github-light' })
+        const htmlDark  = await codeToHtml(code, { lang, theme: 'github-dark' })
+        replacement = `<div data-shiki><div class="shiki-light">${htmlLight}</div><div class="shiki-dark">${htmlDark}</div></div>`
+      } catch {
+        replacement = match[0]
+      }
     }
 
-    try {
-      const htmlLight = await codeToHtml(code, { lang, theme: 'github-light' })
-      const htmlDark  = await codeToHtml(code, { lang, theme: 'github-dark' })
-      blocks.push({
-        placeholder,
-        replacement: `<div data-shiki><div class="shiki-light">${htmlLight}</div><div class="shiki-dark">${htmlDark}</div></div>`,
-      })
-    } catch {
-      blocks.push({ placeholder, replacement: match[0] })
-    }
+    result += markdown.slice(last, match.index) + replacement
+    last = end
   }
 
-  let blockIndex = 0
-  let result = markdown.replace(fenceRe, () => {
-    return blocks[blockIndex++].placeholder
-  })
-
-  for (const b of blocks) {
-    result = result.replace(b.placeholder, b.replacement)
-  }
-
-  return result
+  return result + markdown.slice(last)
 }
 
 export async function MarkdownRenderer({ content, chapterSlug }: MarkdownRendererProps) {
@@ -152,7 +159,15 @@ export async function MarkdownRenderer({ content, chapterSlug }: MarkdownRendere
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const mermaidSrc = (props as any)['data-mermaid']
       if (typeof mermaidSrc === 'string') {
-        return <MermaidDiagram code={decodeURIComponent(mermaidSrc)} />
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const p = props as any
+        return (
+          <MermaidDiagram
+            code={decodeURIComponent(mermaidSrc)}
+            title={p['data-title'] ? decodeURIComponent(p['data-title']) : undefined}
+            steps={p['data-steps'] ? decodeURIComponent(p['data-steps']) : undefined}
+          />
+        )
       }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const isShiki = (props as any)['data-shiki'] !== undefined

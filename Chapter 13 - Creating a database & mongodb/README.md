@@ -266,6 +266,18 @@ sequenceDiagram
     App->>Drv: client.close()
 ```
 
+<details>
+<summary><b>Walkthrough:</b> From your script to MongoDB and back</summary>
+
+1. **Arrow 1: `client.connect()`.** Your code asks the **driver** (the `mongodb` package) to connect. The driver handles all networking; your code only calls functions.
+2. **Arrow 2: connect, encrypt, log in.** The driver opens a TCP connection, sets up **TLS** encryption (always on for Atlas) and **authenticates** with the username and password from the connection string. It also keeps a **pool** of connections for reuse.
+3. **Arrow 3: `insertOne(doc)`.** You pass a plain JavaScript object.
+4. **Arrow 4: BSON over the wire.** The driver converts the object to **BSON** (binary JSON, which supports types JSON lacks, like `ObjectId` and `Date`) and sends an insert command to the server.
+5. **Arrows 5–6: acknowledgment.** MongoDB writes the document and replies with `{ acknowledged: true, insertedId }`. The driver resolves your **Promise** with that result, which is why you `await` every operation.
+6. **Arrow 7: `client.close()`.** Closes the pooled connections. In a **server** app you connect once at startup and keep the client open. In a one-off script like this, you close it so Node can exit.
+
+</details>
+
 ## 3. Summary of CRUD Operations
 
 | Operation | Description                                        | Example Use Case                       |

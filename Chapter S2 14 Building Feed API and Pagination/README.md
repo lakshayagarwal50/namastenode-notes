@@ -160,6 +160,19 @@ flowchart TD
     G --> H(["Users 11 to 20<br/>I haven't interacted with"])
 ```
 
+<details>
+<summary><b>Walkthrough:</b> How the feed API decides who to show</summary>
+
+1. **Request.** `GET /user/feed?page=2&limit=10` asks for the second page of 10 suggestions.
+2. **`userAuth`** identifies the logged-in user, so the feed is personal.
+3. **Find past interactions.** Load every ConnectionRequest where I'm the **sender or the receiver**, whatever its status. Anyone in those requests shouldn't appear again.
+4. **Collect IDs in a Set.** Add both `fromUserId` and `toUserId` from each request. The `Set` removes duplicates, since the same person can appear in several requests.
+5. **Exclude myself.** Add my own `_id` so I never appear in my own feed.
+6. **Query with `$nin` and sort.** `User.find({ _id: { $nin: [...] } })` returns everyone **not** in the set. `.sort({ _id: 1 })` gives a stable order so pages don't overlap.
+7. **Paginate.** `skip = (page - 1) × limit = 10` jumps past page 1, and `limit(10)` returns the next 10. The client asks for `page=3` to load more.
+
+</details>
+
 ## Benefits of This Approach
 
 1. **Improved Performance**:

@@ -69,6 +69,18 @@ flowchart LR
     F --> G
 ```
 
+<details>
+<summary><b>Walkthrough:</b> How V8 turns your JavaScript into running code</summary>
+
+1. **Parser.** V8 first splits your source into **tokens** (keywords, names, operators), then builds an **Abstract Syntax Tree (AST)**, a tree that represents the structure of your code. Syntax errors are caught here, before anything runs.
+2. **Ignition (interpreter).** The AST is turned into compact **bytecode**, and Ignition starts executing it right away. That's why JavaScript starts quickly: there's no long compile step up front.
+3. **Is the function hot?** While the code runs, V8 counts how often each function is called and records the **types** it sees (for example, "`add` always gets two numbers").
+4. **Cold code stays as bytecode.** Most code runs only a few times, so compiling it to machine code would waste more time than it saves.
+5. **TurboFan compiles hot code.** Frequently called functions are compiled into **optimized machine code** based on the recorded types. This can be many times faster than bytecode.
+6. **Deoptimization.** If an assumption breaks (say `add` suddenly gets a string), the optimized code is no longer valid. V8 throws it away and **falls back to bytecode** (the dashed arrow back to Ignition). Keeping types consistent helps V8 keep your code optimized.
+
+</details>
+
 
 ---  
 

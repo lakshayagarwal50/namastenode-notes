@@ -47,6 +47,18 @@ flowchart LR
     TP -- "work done" --> EL
 ```
 
+<details>
+<summary><b>Walkthrough:</b> How V8, Node and libuv work together</summary>
+
+1. **Your JavaScript runs in V8** on the **main thread**. There's only one, so only one piece of JavaScript runs at any moment.
+2. **Node.js bindings.** When you call `fs.readFile` or `http.get`, you leave JavaScript and enter Node's **C++ bindings**. They translate your call into work for libuv.
+3. **libuv picks a strategy.** For **sockets and timers**, the operating system can wait asynchronously by itself, so libuv registers them with **epoll / kqueue / IOCP**. That costs no extra thread.
+4. **Thread pool for the rest.** File system calls, `dns.lookup`, `crypto.pbkdf2` and `zlib` have no good async OS API, so libuv runs them as blocking calls on one of its **4 worker threads**, keeping the main thread free.
+5. **Completion events.** When the OS reports "socket readable" or a worker thread finishes, libuv queues the matching **callback**.
+6. **The event loop runs your callback.** On its next pass, the event loop hands that callback back to V8 on the main thread. That's the arrow back to V8: your code always continues on the single main thread.
+
+</details>
+
 > [!TIP]
 > **Rule of thumb**
 >

@@ -35,6 +35,18 @@ flowchart TD
     C -- "401" --> E(["navigate('/login')"])
 ```
 
+<details>
+<summary><b>Walkthrough:</b> Checking login state when the app loads</summary>
+
+1. **App loads or the page refreshes.** Redux lives in memory, so a refresh **wipes** the stored user, but the login cookie survives in the browser.
+2. **User already in Redux?** If yes (you just logged in, or navigated within the app), render immediately with no request needed.
+3. **No user → ask the server.** Call `GET /profile/view`. The browser attaches the `HttpOnly` cookie automatically. The frontend can't read the cookie itself, so asking the server is the only reliable check.
+4. **200 → restore the session.** The server verified the JWT and returned the profile. `dispatch(addUser(data))` puts it back in Redux and the page renders as logged in.
+5. **401 → log in.** The token is missing, expired or invalid, so `navigate('/login')`.
+6. **Security reminder.** This check only decides **what to show**. Real protection is `userAuth` on the backend, because anyone can call the API without your frontend.
+
+</details>
+
 > [!TIP]
 > Hiding pages in the frontend is only for **user experience**. The real protection is the `userAuth` middleware on the backend, since anyone can call the API directly.
 

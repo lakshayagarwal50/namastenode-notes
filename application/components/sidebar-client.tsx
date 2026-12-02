@@ -2,8 +2,8 @@
 
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
-import { useState } from 'react'
-import { Menu, X, ChevronDown, ChevronRight, Check } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Menu, X, ChevronDown, ChevronRight, Check, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import type { Season } from '@/types/chapter'
 import { ContinueReading } from './continue-reading'
 import { useCompletedChapters } from '@/hooks/use-bookmark'
@@ -25,6 +25,37 @@ export function SidebarClient({ seasons }: SidebarClientProps) {
   const completedCount = allChapters.filter((ch) => isCompleted(ch.slug)).length
   const progressPct = totalChapters > 0 ? (completedCount / totalChapters) * 100 : 0
 
+  // Desktop collapse state lives as a class on <html> (applied before paint by
+  // the script in app/layout.tsx), so CSS can size the sidebar and the content
+  // without a flash. React only mirrors it for the button labels.
+  const [collapsed, setCollapsed] = useState(false)
+
+  useEffect(() => {
+    setCollapsed(document.documentElement.classList.contains('sidebar-collapsed'))
+  }, [])
+
+  const toggleCollapsed = useCallback(() => {
+    const next = !document.documentElement.classList.contains('sidebar-collapsed')
+    document.documentElement.classList.toggle('sidebar-collapsed', next)
+    setCollapsed(next)
+    try {
+      localStorage.setItem('nn_sidebar', next ? 'collapsed' : 'open')
+    } catch {}
+  }, [])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+      if (e.key === '[' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        toggleCollapsed()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [toggleCollapsed])
+
   function toggleSeason(num: number) {
     setExpandedSeasons((prev) =>
       prev.includes(num) ? prev.filter((n) => n !== num) : [...prev, num]
@@ -34,7 +65,7 @@ export function SidebarClient({ seasons }: SidebarClientProps) {
   const sidebarContent = (
     <div className="h-full flex flex-col">
       {/* Logo / Title */}
-      <div className="p-6 border-b border-border dark:border-border-light">
+      <div className="p-6 border-b border-border dark:border-border-light flex items-start justify-between gap-3">
         <Link
           href="/"
           className="block group"
@@ -46,6 +77,14 @@ export function SidebarClient({ seasons }: SidebarClientProps) {
             NODE.JS
           </h2>
         </Link>
+        <button
+          onClick={toggleCollapsed}
+          className="hidden md:inline-flex p-1.5 border border-border-light text-muted-foreground hover:bg-foreground hover:text-background transition-colors duration-100"
+          aria-label="Collapse sidebar"
+          title="Collapse sidebar  ["
+        >
+          <PanelLeftClose size={16} strokeWidth={1.5} />
+        </button>
       </div>
 
       {/* Progress bar — only shown once at least 1 chapter completed */}
@@ -155,8 +194,29 @@ export function SidebarClient({ seasons }: SidebarClientProps) {
       </button>
 
       {/* Desktop sidebar */}
-      <aside className="hidden md:block w-72 shrink-0 border-r border-border dark:border-border-light bg-background sticky top-0 h-screen overflow-y-auto">
-        {sidebarContent}
+      <aside className="desktop-sidebar hidden md:block w-72 shrink-0 border-r border-border dark:border-border-light bg-background sticky top-0 h-screen overflow-y-auto overflow-x-hidden">
+        {/* Collapsed rail */}
+        <div className="sidebar-rail h-full flex-col items-center gap-4 py-4">
+          <button
+            onClick={toggleCollapsed}
+            className="p-1.5 border border-border-light text-muted-foreground hover:bg-foreground hover:text-background transition-colors duration-100"
+            aria-label="Expand sidebar"
+            title="Expand sidebar  ["
+          >
+            <PanelLeftOpen size={16} strokeWidth={1.5} />
+          </button>
+          <button
+            onClick={toggleCollapsed}
+            className="font-mono text-[10px] tracking-[0.3em] uppercase text-muted-foreground hover:text-foreground [writing-mode:vertical-rl]"
+            tabIndex={-1}
+          >
+            Chapters
+          </button>
+        </div>
+        {/* Full sidebar */}
+        <div className="sidebar-full h-full" aria-hidden={collapsed || undefined}>
+          {sidebarContent}
+        </div>
       </aside>
 
       {/* Mobile overlay */}

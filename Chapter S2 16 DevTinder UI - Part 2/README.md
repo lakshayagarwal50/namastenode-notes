@@ -63,6 +63,19 @@ sequenceDiagram
     API-->>BR: 200 profile
 ```
 
+<details>
+<summary><b>Walkthrough:</b> CORS preflight and cookies between two origins</summary>
+
+1. **Different origins.** The frontend (`localhost:5173`) and API (`localhost:3000`) differ by **port**, which makes them different *origins*. Browsers block cross-origin requests by default (the Same-Origin Policy).
+2. **Arrow 1.** Axios starts a login request with `withCredentials: true`, meaning "send and accept cookies for this cross-origin call".
+3. **Arrows 2–3: preflight.** Because the request sends JSON with credentials, the browser first sends an `OPTIONS` request asking for permission. The `cors` middleware replies with `Access-Control-Allow-Origin: http://localhost:5173` and `Allow-Credentials: true`.
+4. **Arrow 4: the real request.** Permission granted, the browser sends the actual `POST /login`.
+5. **Arrow 5: Set-Cookie accepted.** The API sets the token cookie. The browser **stores** it only because both sides agreed to credentials. If either side is missing, the cookie is silently dropped.
+6. **Arrows 6–8: later requests.** For `GET /profile/view` (also `withCredentials`), the browser **attaches the cookie automatically**, and the API recognizes the user.
+7. **Remember.** CORS is enforced **by the browser only**. Postman and `curl` ignore it, so it is not an API security mechanism.
+
+</details>
+
 ### **4️⃣ Making API Calls with Credentials**  
 - Modified all Axios requests to include `{ withCredentials: true }`.  
 - This ensures the backend sends **cookies containing the JWT token** to the frontend.  

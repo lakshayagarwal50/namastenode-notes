@@ -56,7 +56,7 @@ export default async function ChapterPage({
       <ReadingProgress />
       <ScrollToTop />
       <ChapterShortcuts slug={chapter.slug} />
-    <div className="max-w-6xl mx-auto px-6 md:px-12 py-16 md:py-24">
+    <div className="chapter-container max-w-6xl mx-auto px-6 md:px-12 py-16 md:py-24">
       <header className="mb-12">
         <div className="flex flex-col gap-0.5 mb-3">
           <span className="font-mono text-xs tracking-widest uppercase text-accent">
@@ -78,7 +78,7 @@ export default async function ChapterPage({
       </header>
 
       <div className="flex gap-12">
-        <article className="flex-1 min-w-0">
+        <article className="chapter-article flex-1 min-w-0">
           <MarkdownRenderer content={chapter.content} chapterSlug={chapter.slug} />
         </article>
 

@@ -74,6 +74,18 @@ flowchart LR
     TP -- "done" --> CB
 ```
 
+<details>
+<summary><b>Walkthrough:</b> Thread pool vs. epoll: two ways libuv waits</summary>
+
+1. **Two different calls.** `fs.readFile()` (file) and `https.get()` (network) are both async, but libuv handles them very differently.
+2. **Files go to the thread pool.** Reading a file has no reliable async OS API on every platform, so libuv gives the job to one of its **4 pool threads** (T1–T4).
+3. **The pool thread blocks, not you.** That worker makes a normal blocking `read()` call to the disk and waits. Your main thread keeps running JavaScript the whole time. If all 4 threads are busy, the next file job queues up.
+4. **Sockets go to epoll / kqueue.** Network sockets *do* have an efficient OS mechanism. libuv registers the socket with **epoll** (Linux) or **kqueue** (macOS), which can watch **thousands of sockets** without a thread for each.
+5. **The OS notifies.** When data arrives, the kernel marks the socket as *readable* and epoll reports it to libuv during the event loop's **poll phase**.
+6. **Both end the same way.** Whether a pool thread finished or epoll reported an event, libuv queues your **callback**, and it runs on the **main thread**. That's why heavy `crypto` or `fs` work can be limited by pool size, while 10,000 open connections aren't.
+
+</details>
+
 ## Important points to follow:
 
  1 **DON'T BLOCK THE MAIN THREAD**

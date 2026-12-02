@@ -53,5 +53,18 @@ flowchart LR
     GC[("Garbage collector<br/>runs alongside")] -.- I
 ```
 
+<details>
+<summary><b>Walkthrough:</b> V8's compiler tiers and deoptimization</summary>
+
+1. **Parser.** Source code becomes tokens, then an AST, as in Chapter 02. Functions that aren't called yet are only *pre-parsed* (lazy parsing), which saves startup time.
+2. **Ignition.** Every function starts here as **bytecode**. It's slow but cheap to produce. Ignition also collects **type feedback** (which types each operation sees).
+3. **Sparkplug (warm).** Functions that run a bit more get compiled straight from bytecode into simple machine code. There's no optimization, but it's faster than interpreting, and compiling takes almost no time.
+4. **Maglev (hot).** Hotter functions get a mid-level optimizing compiler that uses the type feedback. It compiles quickly and produces good code.
+5. **TurboFan (very hot).** The hottest functions get V8's strongest optimizer: inlining, removing unnecessary checks, specialized machine code. It's slow to compile, so it's only used where it pays off.
+6. **Deoptimize (dashed arrows).** Optimized code relies on assumptions like "this is always a number". When one breaks, V8 **bails out to Ignition** and may optimize again later with better information.
+7. **Garbage collector.** It runs **alongside** all of this, not as a final step. It frees objects your program can no longer reach, mostly in small background pieces.
+
+</details>
+
 This step-by-step process ensures that JavaScript code is executed as quickly and efficiently as possible.
 ![V8 Engine](./v8_arc.png)
