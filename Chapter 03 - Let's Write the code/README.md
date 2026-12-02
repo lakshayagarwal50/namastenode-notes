@@ -174,8 +174,8 @@ In Season 2 you'll also meet **nodemon**, a popular tool that does the same for 
 |---|---|
 | `window`, `document`, `alert()` exist | they **don't exist**; using them throws `ReferenceError` |
 | global object is `window` | global object is `global` (`globalThis` works in both) |
-| `this` at the top of a script is `window` | `this` at the top of a file is `module.exports` (an empty object `{}`); you'll see why in [Chapter 05: Diving in to NodeJS github repo](../Chapter%2005%20-%20Diving%20in%20to%20NodeJS%20github%20repo/README.md) |
-| one page = many `<script>` tags sharing globals | each file is a separate **module** with its own scope ([Chapter 04: module.export & require](../Chapter%2004%20-%20module.export%20%26%20require/README.md)) |
+| `this` at the top of a script is `window` | in a CommonJS file, `this` at the top is `module.exports` (an empty object `{}`); in an ES Module it's `undefined`. You'll see why in [Chapter 05: Diving in to NodeJS github repo](../Chapter%2005%20-%20Diving%20in%20to%20NodeJS%20github%20repo/README.md) |
+| one page = many `<script>` tags sharing globals | each file is a separate **module** with its own scope, using `require`/`module.exports` or `import`/`export` ([Chapter 04: module.export & require](../Chapter%2004%20-%20module.export%20%26%20require/README.md)) |
 
 Things that **work in both**: `console.log`, `setTimeout`, `setInterval`, `fetch` (Node.js 18+), `JSON`, `Promise`, and the rest of the language itself.
 

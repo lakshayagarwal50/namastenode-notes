@@ -52,7 +52,7 @@ In an **event-driven** program, your code says *"when this happens, run this fun
 
 ```javascript
 // "When the file has been read, run this callback"
-const fs = require("fs");
+import fs from "node:fs"; // load Node's built-in file system module (Chapter 04 explains import)
 
 fs.readFile("notes.txt", "utf-8", (err, data) => {
   console.log("File finished reading:", data);

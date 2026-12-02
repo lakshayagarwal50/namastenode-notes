@@ -134,9 +134,12 @@ The key parts:
 
 ### The smallest possible server
 
+> [!TIP]
+> The examples in this chapter use **ES Modules** (`import`), the modern standard. To run them, add `"type": "module"` to your `package.json` or name the files `.mjs`. The CommonJS form is `const http = require("node:http")`; see the [CommonJS → ES Modules cheat sheet](../Chapter%2004%20-%20module.export%20%26%20require/README.md#cheat-sheet-commonjs--es-modules).
+
 ```javascript
 // server.js
-const http = require("node:http");
+import http from "node:http";
 
 const PORT = 7777;
 
@@ -161,7 +164,7 @@ Run `node server.js` and open `http://localhost:7777` in your browser.
 **Routing** means sending different requests to different code, based on the method and the path:
 
 ```javascript
-const http = require("node:http");
+import http from "node:http";
 
 const server = http.createServer((req, res) => {
   if (req.method === "GET" && req.url === "/") {
@@ -228,7 +231,7 @@ Look at what's missing from the server above: parsing query strings, reading a J
 **Express** is a small framework built on top of the `http` module that does this for you:
 
 ```javascript
-const express = require("express");
+import express from "express"; // Express is a CommonJS package; ESM imports it as the default export
 const app = express();
 
 app.get("/api/user", (req, res) => {
@@ -238,7 +241,7 @@ app.get("/api/user", (req, res) => {
 app.listen(7777, () => console.log("Server running on port 7777"));
 ```
 
-Under the hood, Express still calls `http.createServer`. Everything you learned in this chapter still applies. You'll set up Express in [Chapter S2 03: Creating our Express server](../Chapter%20S2%2003%20Creating%20our%20Express%20server/README.md).
+Under the hood, Express still calls `http.createServer`. Everything you learned in this chapter still applies. You'll set up Express in [Chapter S2 03: Creating our Express server](../Chapter%20S2%2003%20Creating%20our%20Express%20server/README.md). The DevTinder project there follows the original lectures and uses CommonJS (`const express = require("express")`); both forms do the same thing.
 
 ---
 

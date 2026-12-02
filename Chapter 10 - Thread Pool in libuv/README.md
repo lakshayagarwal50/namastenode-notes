@@ -37,9 +37,12 @@ When a pool thread finishes a job, it hands the result back to the event loop, a
 
 Let's prove it. `crypto.pbkdf2` is a deliberately slow password-hashing function (more on why in [Chapter S2 09: Encrypting Passwords](../Chapter%20S2%2009%20-%20Encrypting%20Passwords/README.md)), and it runs on the thread pool. Start **five** at once:
 
+> [!TIP]
+> The examples in this chapter use **ES Modules** (`import`), the modern standard. To run them, add `"type": "module"` to your `package.json` or name the files `.mjs`. The CommonJS form is `const crypto = require("node:crypto")`; see the [CommonJS → ES Modules cheat sheet](../Chapter%2004%20-%20module.export%20%26%20require/README.md#cheat-sheet-commonjs--es-modules).
+
 ```javascript
 // pool.js
-const crypto = require("crypto");
+import crypto from "node:crypto";
 const start = Date.now();
 
 for (let i = 1; i <= 5; i++) {
@@ -166,16 +169,17 @@ Things that block the main thread:
 
 ```javascript
 // main.js
-const { Worker } = require("worker_threads");
+import { Worker } from "node:worker_threads";
 
-const worker = new Worker("./heavy.js", { workerData: 40 });
+// new URL(..., import.meta.url) finds heavy.js next to THIS file, wherever you run node from
+const worker = new Worker(new URL("./heavy.js", import.meta.url), { workerData: 40 });
 worker.on("message", (result) => console.log("fib(40) =", result));
 console.log("Main thread is still free!");
 ```
 
 ```javascript
 // heavy.js
-const { parentPort, workerData } = require("worker_threads");
+import { parentPort, workerData } from "node:worker_threads";
 const fib = (n) => (n < 2 ? n : fib(n - 1) + fib(n - 2));
 parentPort.postMessage(fib(workerData)); // slow, but not on the main thread
 ```

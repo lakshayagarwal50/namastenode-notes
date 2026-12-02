@@ -51,10 +51,13 @@ Nothing surprising: every line runs in order on the call stack. No libuv involve
 
 ## Example 2: mixing sync and async
 
+> [!TIP]
+> The examples in this chapter use **ES Modules** (`import`), the modern standard. To run them, add `"type": "module"` to your `package.json` or name the files `.mjs`. The CommonJS form is `const fs = require("node:fs")`; see the [CommonJS → ES Modules cheat sheet](../Chapter%2004%20-%20module.export%20%26%20require/README.md#cheat-sheet-commonjs--es-modules). (The course's own files in `Code/` use CommonJS; the behaviour is the same.)
+
 ```javascript
 // async.js (simplified)
-const fs = require("fs");
-const https = require("https");
+import fs from "node:fs";
+import https from "node:https";
 
 console.log("1. start");
 
@@ -134,12 +137,10 @@ fs.readFile("./file.txt", "utf-8", (err, data) => {
 });
 
 // ✅ Async with Promises / async-await (what modern code usually uses)
-const fsp = require("fs/promises");
-async function main() {
-  const data = await fsp.readFile("./file.txt", "utf-8");
-  console.log(data);
-}
-main();
+import { readFile } from "node:fs/promises"; // imports are hoisted: normally you write them at the top
+const text = await readFile("./file.txt", "utf-8"); // top-level await: allowed in ES Modules
+console.log(text);
+// (In CommonJS, top-level await is a SyntaxError: wrap it in an async function main() {} and call main().)
 ```
 
 > [!TIP]
@@ -153,7 +154,7 @@ main();
 
 ```javascript
 // blocking.js
-const crypto = require("node:crypto");
+import crypto from "node:crypto";
 
 console.log("Program started");
 

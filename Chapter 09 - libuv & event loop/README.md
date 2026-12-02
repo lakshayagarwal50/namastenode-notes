@@ -7,6 +7,7 @@ The **event loop** is the heart of Node.js. It's the loop inside libuv that deci
 > - what the event loop is and what it's waiting for
 > - the **six phases** of each loop iteration, and what runs in each
 > - **microtasks**: `process.nextTick` and Promises, and why they jump the queue
+> - why the top-level order of `nextTick` and Promises **flips** in ES Modules
 > - `setImmediate` vs `setTimeout(0)`
 > - when the event loop waits, and when the Node.js process exits
 > - how to predict the output of tricky async code, step by step
@@ -115,6 +116,43 @@ promise
 
 > [!CAUTION]
 > Because the nextTick queue is emptied **completely** before anything else, a `nextTick` callback that keeps scheduling more `nextTick`s will **starve** the event loop: timers and I/O never get a turn. Prefer `setImmediate` or Promises unless you specifically need `nextTick`.
+
+### In ES Modules, the top-level order flips
+
+Everything in this chapter's examples (and in `Code/`) is **CommonJS**. Run the same three lines as an **ES Module** (`order.mjs`, or a `.js` file with `"type": "module"`) and you get a different answer:
+
+```javascript
+// order.mjs
+Promise.resolve().then(() => console.log("promise"));
+process.nextTick(() => console.log("nextTick"));
+console.log("sync");
+```
+
+```
+sync
+promise
+nextTick
+```
+
+Why? An ES Module's top-level code is **not** run as a plain callback. Node runs module evaluation through **Promises** (that's what makes top-level `await` possible, see [Chapter 05](../Chapter%2005%20-%20Diving%20in%20to%20NodeJS%20github%20repo/README.md#how-es-modules-are-loaded-no-wrapper-at-all)). So when your top-level code finishes, Node is already **in the middle of emptying the Promise queue**, and it keeps going: your `.then` callback runs first. The `nextTick` queue is checked only after the Promise queue is empty.
+
+The flip only affects code **at the top level of an ES Module**. Inside any callback (a timer, an I/O callback, a request handler), the normal rule applies again in both systems: `nextTick` first, then Promises.
+
+```javascript
+// still order.mjs
+setTimeout(() => {
+  Promise.resolve().then(() => console.log("promise (in timer)"));
+  process.nextTick(() => console.log("nextTick (in timer)"));
+}, 10);
+```
+
+```
+nextTick (in timer)
+promise (in timer)
+```
+
+> [!TIP]
+> Interviewers usually mean CommonJS when they ask "nextTick or Promise first?". The strong answer: *"`nextTick` first, after every callback. The one exception is the top level of an ES Module, where Promise callbacks run first, because module evaluation itself runs as part of the Promise queue."*
 
 ---
 
@@ -266,6 +304,7 @@ The inner `nextTick` is added to the nextTick queue **while that queue is being 
 - **Assuming `setTimeout(fn, 0)` vs `setImmediate` always has the same order.** Only inside I/O callbacks is it guaranteed.
 - **Blocking the loop.** While a callback runs a long loop, **no other callback in any phase can run**. [Chapter 10: Thread Pool in libuv](../Chapter%2010%20-%20Thread%20Pool%20in%20libuv/README.md) covers how to avoid it.
 - **Recursive `process.nextTick`** that starves I/O.
+- **Predicting top-level output without checking the module type.** At the top level of an ES Module, Promise callbacks run **before** `nextTick` callbacks.
 
 ---
 
@@ -274,6 +313,7 @@ The inner `nextTick` is added to the nextTick queue **while that queue is being 
 - The **event loop** is libuv's loop that picks the next callback to run, phase by phase.
 - Six phases: **timers → pending callbacks → idle/prepare → poll → check → close callbacks**.
 - **Microtasks** (`process.nextTick` first, then Promises) run **after every callback**, before the loop moves on.
+- Exception: at the **top level of an ES Module**, Promise callbacks run before `nextTick`, because module evaluation runs as part of the Promise queue.
 - `setImmediate` runs in **check**, right after poll; inside I/O callbacks it always beats `setTimeout(0)`.
 - The loop **waits in poll** only while something is pending; otherwise the **process exits**.
 - Predict output as: **sync → nextTick → Promises → timers → poll (I/O) → check → close**, then repeat.
@@ -316,6 +356,8 @@ console.log("sync");
 
 `sync, tick, promise`, then `timeout` and `immediate`, whose order at the top level is **not guaranteed** (usually `timeout` first). Sync code runs first; then nextTick, then Promises; then the event loop reaches timers and check.
 
+That's for a **CommonJS** file. As an **ES Module** the output starts `sync, promise, tick`: top-level module code runs as part of the Promise queue, so Node finishes the Promise callbacks before it looks at the nextTick queue.
+
 </details>
 
 <details>
@@ -343,6 +385,13 @@ When the event loop has **nothing left to do**: no pending timers, no open socke
 <summary><b>Q8.</b> What does "blocking the event loop" mean?</summary>
 
 It means running synchronous code long enough that the event loop can't move on: a huge loop, a sync file read, heavy JSON parsing or a slow regular expression. While it runs, no timers fire and no requests are handled, so the whole server freezes. The fix is to keep callbacks short, use async APIs, and move CPU-heavy work to worker threads ([Chapter 10: Thread Pool in libuv](../Chapter%2010%20-%20Thread%20Pool%20in%20libuv/README.md)).
+
+</details>
+
+<details>
+<summary><b>Q9.</b> Why does <code>Promise.then</code> run before <code>process.nextTick</code> at the top level of an <code>.mjs</code> file?</summary>
+
+Because ES Modules are evaluated asynchronously: Node runs a module's top-level code through Promises (which is what allows top-level `await`). When that code finishes, Node is already draining the **Promise microtask queue**, so newly queued `.then` callbacks run in that same drain. The `nextTick` queue is processed only after it. In CommonJS, the main script runs as plain synchronous code, so the normal rule applies: `nextTick` queue first, then Promises. Inside callbacks (timers, I/O) both module types follow the normal rule.
 
 </details>
 

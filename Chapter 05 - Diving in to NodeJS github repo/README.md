@@ -1,6 +1,6 @@
 # Chapter 05: Diving into the Node.js GitHub Repo
 
-In [Chapter 04: module.export & require](../Chapter%2004%20-%20module.export%20%26%20require/README.md) you used `require` and saw that every file keeps its variables private. In this chapter you'll find out **how**: Node.js secretly wraps your code in a function. Then you'll follow `require` through its five steps, and take a short tour of where all this lives in Node.js's own source code.
+In [Chapter 04: module.export & require](../Chapter%2004%20-%20module.export%20%26%20require/README.md) you used `require` and saw that every file keeps its variables private. In this chapter you'll find out **how**: for CommonJS, Node.js secretly wraps your code in a function. Then you'll follow `require` through its five steps, see how ES Modules (`import` / `export`) are loaded in a completely different way, and take a short tour of where all this lives in Node.js's own source code.
 
 > [!NOTE]
 > **In this chapter you'll learn**
@@ -8,6 +8,7 @@ In [Chapter 04: module.export & require](../Chapter%2004%20-%20module.export%20%
 > - the hidden **module wrapper** function Node.js puts around every file
 > - where `require`, `module`, `exports`, `__filename` and `__dirname` come from
 > - the five steps of `require`: resolve, load, wrap, evaluate, cache
+> - how ES Modules load instead: no wrapper, and three phases (construction, linking, evaluation)
 > - how Node.js's source code is organised (JavaScript in `lib/`, C++ in `src/`)
 >
 > **Before you start:** read [Chapter 04: module.export & require](../Chapter%2004%20-%20module.export%20%26%20require/README.md).
@@ -176,6 +177,73 @@ Caching is why:
 
 ---
 
+## How ES Modules are loaded: no wrapper at all
+
+Everything above is about **CommonJS**. ES Modules (`import` / `export`, [Chapter 04](../Chapter%2004%20-%20module.export%20%26%20require/README.md#es-modules-import-and-export)) work very differently, and the difference explains every ESM behaviour you learned there.
+
+**There is no wrapper function.** Private file scope is built into the JavaScript language itself for modules, so V8 gives every ES Module its own scope directly. You can prove it: the wrapper's parameters simply aren't there.
+
+```javascript
+// proof.mjs
+console.log(typeof arguments);  // "undefined": no wrapper function around this file
+console.log(typeof require);    // "undefined"
+console.log(this);              // undefined (CommonJS: module.exports)
+console.log(import.meta.dirname); // the ESM replacement for __dirname
+```
+
+Instead of one `require` call doing everything at once, an ES Module graph is loaded in **three phases**, and **no code runs until the first two are finished for every file**:
+
+```mermaid
+flowchart TD
+    S["node app.js<br/>(app.js is an ES Module)"] --> C["1. Construction<br/>resolve each import to a URL,<br/>read the file, parse it,<br/>collect its import statements"]
+    C --> M{"More imports<br/>not loaded yet?"}
+    M -- "yes" --> C
+    M -- "no: the whole<br/>module graph is known" --> L["2. Linking<br/>create a slot for every export,<br/>point every import at that slot<br/>(live bindings)"]
+    L --> E["3. Evaluation<br/>run each module's code ONCE,<br/>dependencies first,<br/>filling the export slots"]
+    E --> Done["Program running<br/>modules cached in the module map"]
+```
+
+<details>
+<summary><b>Walkthrough:</b> The three phases of loading ES Modules</summary>
+
+1. **Start.** You run `node app.js` and `app.js` is an ES Module (because of `"type": "module"` or a `.mjs` extension). Unlike CommonJS, Node doesn't start running it yet.
+2. **1. Construction.** Node resolves each module specifier to a full **URL** (`file:///home/you/app/sum.js`), reads the file, and **parses** it. Parsing finds all `import` and `export` statements without running anything, which is only possible because static imports must be at the top level with plain-string paths.
+3. **More imports?** Every newly found import goes through construction too, recursively, until the **whole module graph** (every file and how they connect) is known. Each URL is loaded once, even if many files import it. A missing file or a missing named export fails **here**, before a single line of your code has run.
+4. **2. Linking.** For every module, V8 creates a memory slot for each export. Every `import` is then pointed at the **exporting module's slot**, not at a copy. That's where **live bindings** come from. The slots exist but are empty (uninitialized) for now.
+5. **3. Evaluation.** Now the code runs, each module **exactly once**, **dependencies before the modules that import them**. Running `export const x = 1` fills the `x` slot, and everyone linked to it sees the value. A module with top-level `await` can pause here, and modules that depend on it wait.
+6. **Done.** Finished modules are kept in a **module map** keyed by URL. Importing the same URL again returns the same module without running it, the ESM version of `require.cache`.
+
+</details>
+
+Evaluation order follows the graph: **dependencies first, in the order they're imported**. If `app.js` imports `a.js` then `b.js`, and `a.js` imports `c.js`:
+
+```javascript
+// app.js
+import "./a.js"; // a.js imports c.js
+import "./b.js";
+console.log("app.js runs");
+```
+
+```
+c.js runs
+a.js runs
+b.js runs
+app.js runs
+```
+
+### `require` vs `import`, side by side
+
+| | `require()` (CommonJS) | `import` (ES Modules) |
+|---|---|---|
+| Private scope comes from | the **wrapper function** | the **language** itself (module scope) |
+| When files are found and read | one at a time, **while code runs** | **all of them first**, before any code runs |
+| Can it be async? | no: must return synchronously | yes: loading and top-level `await` can be async |
+| Errors like "file not found" | thrown when that line runs | thrown before the program starts |
+| Exports | a plain object, `module.exports` | linked slots: **live bindings** |
+| Cache | `require.cache`, keyed by file path (you can delete entries) | internal module map, keyed by URL (no public API to clear it) |
+
+---
+
 ## A tour of Node.js's source code
 
 Node.js is open source: [github.com/nodejs/node](https://github.com/nodejs/node). You don't need to read it to use Node.js, but knowing the layout helps you understand where things come from.
@@ -193,13 +261,16 @@ A few things you can find in `lib/internal/modules/cjs/loader.js`:
 - `Module._resolveFilename`: the resolution step.
 - `wrapSafe`: wraps your code and compiles it into the wrapper function.
 
+The ES Module loader lives next to it, in `lib/internal/modules/esm/`: `loader.js` (resolving and loading), `module_job.js` (one job per module, which runs the link and evaluate phases) and `translators.js` (turning `.js`, `.json` and CommonJS files into modules). The parsing, linking and evaluating themselves are done by **V8**, through C++ glue in `src/module_wrap.cc`.
+
 When you call `fs.readFile` in JavaScript, the call travels from `lib/fs.js` into C++ code in `src/`, which hands the actual work to **libuv** in `deps/uv`. That's the topic of [Chapter 06: libuv & async IO](../Chapter%2006%20-%20libuv%20%26%20async%20IO/README.md).
 
 ---
 
 ## Common mistakes
 
-- **Thinking `require`, `__dirname` etc. are globals.** They're wrapper parameters. That's why they don't exist in ES Modules or in the REPL in the same way.
+- **Thinking `require`, `__dirname` etc. are globals.** They're wrapper parameters. That's why they don't exist in ES Modules, which have no wrapper (use `import` and `import.meta.dirname`).
+- **Thinking ES Modules are just `require` with new syntax.** They're loaded in three phases: all imports are found and linked before any code runs, which is why imports are hoisted, must be static, and give live bindings.
 - **Expecting a module to run again** on a second `require`. It won't; it's cached. If you need fresh state each time, export a function that creates it.
 - **Mutating cached exports by accident.** Since every file gets the same object, changing `require("./config").port = 1` in one file changes it everywhere.
 
@@ -212,6 +283,7 @@ When you call `fs.readFile` in JavaScript, the call travels from `lib/fs.js` int
 - `require`, `module`, `exports`, `__filename` and `__dirname` are **parameters**, not globals.
 - `require` does five steps: **resolve → load → wrap → evaluate → cache**.
 - The **cache** means a module runs once and every importer shares the same `module.exports`.
+- **ES Modules have no wrapper**: module scope is part of the language. They load in three phases, **construction → linking → evaluation**, so the whole graph is known and linked before any code runs. That's where hoisting, live bindings and top-level `await` come from.
 - Node's source: JavaScript in `lib/`, C++ in `src/`, V8 and libuv in `deps/`.
 
 ---
@@ -257,6 +329,31 @@ Delete its entry from the cache: `delete require.cache[require.resolve("./config
 <summary><b>Q6.</b> What is the value of <code>this</code> at the top level of a CommonJS module?</summary>
 
 It's `module.exports`, initially an empty object `{}`, because the wrapper function is called with `this` set to `module.exports`. In an ES Module, top-level `this` is `undefined`.
+
+</details>
+
+<details>
+<summary><b>Q7.</b> Does Node.js wrap ES Modules in a function like CommonJS modules?</summary>
+
+No. Module scope is a built-in feature of JavaScript for ES Modules, so V8 gives each module its own scope directly. That's why `require`, `module`, `exports`, `__filename`, `__dirname` and even `arguments` don't exist at the top of an ES Module, and why top-level `this` is `undefined`. ESM gets file information from `import.meta` (`import.meta.url`, `import.meta.dirname`, `import.meta.filename`) instead.
+
+</details>
+
+<details>
+<summary><b>Q8.</b> What are the phases of loading an ES Module?</summary>
+
+1. **Construction**: resolve every specifier to a URL, read and parse each file, and follow its imports recursively until the whole module graph is known. No code runs.
+2. **Linking**: create a slot for every export and point every import at the exporting module's slot (this is what makes imports **live bindings**).
+3. **Evaluation**: run each module's top-level code **once**, dependencies first, filling the slots.
+
+Because errors like a missing file or a missing named export are found during construction or linking, an ESM program fails **before** running any of its code, while CommonJS fails at the `require` line.
+
+</details>
+
+<details>
+<summary><b>Q9.</b> In what order do ES Modules run?</summary>
+
+Depth-first, **dependencies before the module that imports them**, in the order the `import` statements appear. If `app.js` imports `a.js` then `b.js`, and `a.js` imports `c.js`, the order is `c.js`, `a.js`, `b.js`, `app.js`. Each module runs only once, even if it's imported from many places. This is also why `console.log` lines written above an `import` still run **after** the imported module.
 
 </details>
 

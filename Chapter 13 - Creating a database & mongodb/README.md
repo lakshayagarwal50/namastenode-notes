@@ -87,6 +87,7 @@ Create a project folder and install the official driver:
 
 ```bash
 npm init -y
+npm pkg set type=module   # adds "type": "module" to package.json, so .js files are ES Modules
 npm install mongodb
 ```
 
@@ -94,7 +95,7 @@ npm install mongodb
 
 ```javascript
 // db.js
-const { MongoClient } = require("mongodb");
+import { MongoClient, ObjectId } from "mongodb"; // CommonJS: const { MongoClient, ObjectId } = require("mongodb");
 
 const client = new MongoClient(process.env.MONGODB_URI);
 const dbName = "devTinder";
@@ -150,7 +151,7 @@ sequenceDiagram
 
 ## Part 5: CRUD operations
 
-**CRUD** stands for the four basic things you do with data: **C**reate, **R**ead, **U**pdate, **D**elete. All the code below goes **inside** `main()`, because `await` only works inside an `async` function (in CommonJS files).
+**CRUD** stands for the four basic things you do with data: **C**reate, **R**ead, **U**pdate, **D**elete. All the code below goes **inside** `main()`, so that `client.close()` in `.finally()` runs after all of it. (ES Modules also allow top-level `await`, but keeping the work in `main()` puts connecting and closing in one place, and it's how you'd write it in CommonJS too.)
 
 ### Create: `insertOne` / `insertMany`
 
@@ -196,7 +197,7 @@ const count = await users.countDocuments({ city: "Pune" });
 ### Update: `updateOne` / `updateMany`
 
 ```javascript
-const { ObjectId } = require("mongodb"); // put this at the top of the file
+// ObjectId comes from the import at the top of db.js
 
 await users.updateOne(
   { _id: new ObjectId("67066d6a3be8f41630d5dae4") }, // which document

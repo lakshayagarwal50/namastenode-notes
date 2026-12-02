@@ -74,8 +74,11 @@ The **kitchen** is libuv and the operating system: the cooking (waiting for disk
 
 ### In code
 
+> [!TIP]
+> The examples in this chapter use **ES Modules** (`import`), the modern standard. To run them, add `"type": "module"` to your `package.json` or name the files `.mjs`. The CommonJS form is `const fs = require("node:fs")`; see the [CommonJS → ES Modules cheat sheet](../Chapter%2004%20-%20module.export%20%26%20require/README.md#cheat-sheet-commonjs--es-modules).
+
 ```javascript
-const fs = require("fs");
+import fs from "node:fs";
 
 // SYNCHRONOUS: the thread waits here until the whole file is read
 const data = fs.readFileSync("./big-file.txt", "utf-8");
