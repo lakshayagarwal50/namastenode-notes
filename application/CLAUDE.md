@@ -270,6 +270,14 @@ Each diagram should be followed directly by a walkthrough in this exact form (Gi
 
 For sequence diagrams, refer to the numbered arrows ("Arrows 1–2: ..."), since `showSequenceNumbers` is on. Clicking a diagram opens `DiagramViewer` (inside `mermaid-diagram.tsx`): zoom buttons/`+`/`-`, step navigation with Prev/Next/arrow keys, `Esc` to close. The SVG is sized in pixels so text stays readable (fit to screen, but at least ~1.5x natural size when the width allows).
 
+## Chapter writing conventions
+
+The chapter READMEs are written for **freshers**: every new term is defined, each concept goes what → analogy → small runnable code → output → common mistake. Corrections to the original lectures are part of the main text (never "Correction:" side notes). Every chapter follows the same skeleton: title + one-line summary → `> [!NOTE]` "In this chapter you'll learn" + "Before you start" → sections → Common mistakes → Key takeaways → Interview questions → What's next.
+
+- **Cross-chapter links** are relative GitHub paths, e.g. `[Chapter 09: libuv & event loop](../Chapter%2009%20-%20libuv%20%26%20event%20loop/README.md#anchor)`. They work on GitHub, and `resolveChapterHref()` in `markdown-renderer.tsx` maps them to `/chapters/<slug>` on the site (also inside diagram walkthroughs). Never put such links inside code blocks.
+- **Interview questions** are `<details>` blocks: `<summary><b>Q1.</b> question?</summary>`, a blank line, the markdown answer, a blank line, `</details>`. Markdown is **not** parsed inside `<summary>`: write inline code as `<code>...</code>` and escape `<`/`>` as `&lt;`/`&gt;`. A raw `` `<Outlet />` `` there becomes a real (broken) HTML tag. Never put a `<details>` directly after a mermaid fence unless it's that diagram's walkthrough.
+- Facts that depend on library versions were verified against current releases (Express 5, Mongoose 9, Node 22, Tailwind 4 + DaisyUI 5, React Router 7). Notable ones the notes rely on: Mongoose 9 `pre` hooks receive no `next` (throw to reject); `useNewUrlParser`/`useUnifiedTopology` make Mongoose 9 `connect()` fail; Express 5 rejects `+ ? ( )` in string paths; ending an `http` response twice crashes the server on Node 22.
+
 ## Collapsible sidebar — how it works
 
 `html.sidebar-collapsed` (set before paint from `localStorage.nn_sidebar === 'collapsed'` by the script in `app/layout.tsx`) shrinks the desktop sidebar to a 52px rail (`.sidebar-rail`), widens `.chapter-container` to `max-w-[84rem]`, and bumps `.chapter-article` text to 17px (excluding Mermaid labels). `SidebarClient` toggles the class and the `[` key shortcut. CSS lives in `app/globals.css`.

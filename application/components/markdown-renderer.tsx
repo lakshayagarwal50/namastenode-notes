@@ -9,6 +9,7 @@ import type { Components } from 'react-markdown'
 import { CopyButton } from './copy-button'
 import { HeadingAnchor } from './heading-anchor'
 import { MermaidDiagram } from './mermaid-diagram'
+import { dirNameToSlug } from '@/lib/chapters'
 
 interface MarkdownRendererProps {
   content: string
@@ -90,7 +91,9 @@ async function highlightCodeBlocks(markdown: string): Promise<string> {
       const walk = WALKTHROUGH_RE.exec(markdown)
       if (walk) {
         attrs += ` data-title="${encodeURIComponent(stripTags(walk[1]))}"`
-        attrs += ` data-steps="${encodeURIComponent(walk[2].trim())}"`
+        // resolve chapter links here: the steps are rendered client-side
+        const stepsMd = walk[2].trim().replace(/\]\((\.\.\/Chapter[^)\s]+)\)/g, (_m, h: string) => `](${resolveChapterHref(h)})`)
+        attrs += ` data-steps="${encodeURIComponent(stepsMd)}"`
         end = WALKTHROUGH_RE.lastIndex
         fenceRe.lastIndex = end
       }
@@ -110,6 +113,19 @@ async function highlightCodeBlocks(markdown: string): Promise<string> {
   }
 
   return result + markdown.slice(last)
+}
+
+// Notes link to each other with GitHub-style relative paths, e.g.
+// ../Chapter%2009%20-%20libuv%20%26%20event%20loop/README.md#phases
+// Map those to the site's own /chapters/<slug> URLs.
+function resolveChapterHref(href: string): string {
+  const m = href.match(/^\.\.\/(Chapter[^/#]+)\/?(?:README\.md)?(#.*)?$/)
+  if (!m) return href
+  try {
+    return `/chapters/${dirNameToSlug(decodeURIComponent(m[1]))}${m[2] ?? ''}`
+  } catch {
+    return href
+  }
 }
 
 export async function MarkdownRenderer({ content, chapterSlug }: MarkdownRendererProps) {
@@ -258,7 +274,9 @@ export async function MarkdownRenderer({ content, chapterSlug }: MarkdownRendere
       )
     },
     hr: () => <div className="h-1 bg-foreground my-8" />,
-    a: ({ href, children }) => (
+    a: ({ href: rawHref, children }) => {
+      const href = rawHref ? resolveChapterHref(rawHref) : rawHref
+      return (
       <a
         href={href}
         className="underline underline-offset-4 decoration-1 hover:bg-foreground hover:text-background hover:no-underline px-0.5 transition-colors duration-100"
@@ -267,6 +285,19 @@ export async function MarkdownRenderer({ content, chapterSlug }: MarkdownRendere
       >
         {children}
       </a>
+      )
+    },
+    // Interview questions: <details><summary>question</summary> answer </details>
+    details: ({ children }) => (
+      <details className="group/qa mb-3 border border-border-light bg-background open:bg-muted/40 [&_p:last-child]:mb-0">
+        {children}
+      </details>
+    ),
+    summary: ({ children }) => (
+      <summary className="cursor-pointer select-none list-none px-4 py-3 font-body text-base font-semibold flex gap-3 items-baseline hover:bg-muted [&::-webkit-details-marker]:hidden">
+        <span aria-hidden="true" className="font-mono text-accent text-sm transition-transform duration-150 group-open/qa:rotate-90">▸</span>
+        <span className="flex-1">{children}</span>
+      </summary>
     ),
     blockquote: ({ children }) => {
       const calloutType = parseCalloutType(children)

@@ -219,6 +219,20 @@
   }
 }
 
+/* Interview answers: padding for everything inside an open <details> after the summary */
+@layer components {
+  details > :not(summary) {
+    margin-left: 1rem;
+    margin-right: 1rem;
+  }
+  details > :not(summary):first-of-type {
+    margin-top: 0.75rem;
+  }
+  details[open] {
+    padding-bottom: 0.75rem;
+  }
+}
+
 /* Mermaid flow diagrams: dashes travel along edges to show direction of flow */
 @layer components {
   .mermaid-diagram svg {

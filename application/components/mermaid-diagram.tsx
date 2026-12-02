@@ -74,6 +74,9 @@ const inlineMd = {
     <code className="font-mono text-[0.85em] px-1 py-px border border-border-light bg-code">{children}</code>
   ),
   strong: ({ children }: { children?: React.ReactNode }) => <strong className="font-bold">{children}</strong>,
+  a: ({ href, children }: { href?: string; children?: React.ReactNode }) => (
+    <a href={href} className="underline underline-offset-4 decoration-1 hover:text-accent">{children}</a>
+  ),
 }
 
 interface Props {
