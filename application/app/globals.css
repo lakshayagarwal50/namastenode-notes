@@ -169,12 +169,39 @@
   html.sidebar-collapsed .desktop-sidebar {
     width: 3.25rem;
     overflow-y: hidden;
+    /* sticky creates its own stacking context: raise it above the sticky
+       header (z-40) so the hover panel isn't drawn underneath it */
+    z-index: 50;
   }
   html.sidebar-collapsed .sidebar-rail {
     display: flex;
   }
+  /* Hover peek: while collapsed, the full sidebar slides out over the page
+     when the rail is hovered (or focused) and hides again on mouse leave.
+     It overlays the content instead of pushing it, so text doesn't reflow. */
   html.sidebar-collapsed .sidebar-full {
-    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 18rem;
+    z-index: 45;
+    overflow-y: auto;
+    background: rgb(var(--c-background));
+    border-right: 1px solid rgb(var(--c-border));
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 160ms ease, visibility 0s linear 160ms;
+  }
+  html.dark.sidebar-collapsed .sidebar-full {
+    border-right-color: rgb(var(--c-border-light));
+  }
+  html.sidebar-collapsed .desktop-sidebar:hover .sidebar-full,
+  html.sidebar-collapsed .desktop-sidebar:has(:focus-visible) .sidebar-full {
+    transform: none;
+    visibility: visible;
+    /* small delay so passing the cursor over the rail doesn't pop it open */
+    transition: transform 180ms ease 120ms, visibility 0s linear 120ms;
   }
   html.sidebar-collapsed .chapter-container {
     max-width: 84rem;
@@ -185,7 +212,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .desktop-sidebar {
+  .desktop-sidebar,
+  html.sidebar-collapsed .sidebar-full,
+  html.sidebar-collapsed .desktop-sidebar:hover .sidebar-full {
     transition: none;
   }
 }

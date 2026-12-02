@@ -77,13 +77,14 @@ export function SidebarClient({ seasons }: SidebarClientProps) {
             NODE.JS
           </h2>
         </Link>
+        {/* While peeking over a collapsed sidebar, this button pins it open again */}
         <button
           onClick={toggleCollapsed}
           className="hidden md:inline-flex p-1.5 border border-border-light text-muted-foreground hover:bg-foreground hover:text-background transition-colors duration-100"
-          aria-label="Collapse sidebar"
-          title="Collapse sidebar  ["
+          aria-label={collapsed ? 'Keep sidebar open' : 'Collapse sidebar'}
+          title={collapsed ? 'Keep sidebar open  [' : 'Collapse sidebar  ['}
         >
-          <PanelLeftClose size={16} strokeWidth={1.5} />
+          {collapsed ? <PanelLeftOpen size={16} strokeWidth={1.5} /> : <PanelLeftClose size={16} strokeWidth={1.5} />}
         </button>
       </div>
 
@@ -214,7 +215,7 @@ export function SidebarClient({ seasons }: SidebarClientProps) {
           </button>
         </div>
         {/* Full sidebar */}
-        <div className="sidebar-full h-full" aria-hidden={collapsed || undefined}>
+        <div className="sidebar-full h-full">
           {sidebarContent}
         </div>
       </aside>
