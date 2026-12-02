@@ -20,6 +20,28 @@ This document details the authentication process in the DevTinder app, focusing 
 
 ---
 
+
+### The whole authentication flow
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant A as Express API
+    participant DB as MongoDB
+    B->>A: POST /login {emailId, password}
+    A->>DB: find user, bcrypt.compare
+    A->>A: jwt.sign({ _id }, SECRET, { expiresIn: "1d" })
+    A-->>B: 200 + Set-Cookie: token=eyJ..., HttpOnly, Secure, SameSite
+    Note over B: Browser stores the cookie,<br/>JS can't read it (HttpOnly)
+    B->>A: GET /profile/view (cookie sent automatically)
+    A->>A: cookie-parser fills req.cookies
+    A->>A: userAuth: jwt.verify(token, SECRET)
+    A->>DB: User.findById(_id)
+    A-->>B: 200 profile data
+    B->>A: GET /profile/view with expired or forged token
+    A-->>B: 401 Unauthorized
+```
+
 ## 2. Cookies
 
 ### What are Cookies?
@@ -27,6 +49,12 @@ This document details the authentication process in the DevTinder app, focusing 
 
 ### JWT in Cookies
 - Storing JWT tokens in cookies ensures that the server can validate user sessions without relying on client-side storage like `localStorage`.
+
+> [!NOTE]
+> **Clarification: a cookie is also client-side storage**
+>
+> Cookies live in the browser too. The real advantage over `localStorage` is the **`HttpOnly`** flag: an `HttpOnly` cookie **can't be read by JavaScript**, so an XSS bug on your page can't steal the token, while anything in `localStorage` can be read by any script on the page. Without `HttpOnly` the cookie gives no such protection.
+
 - **Validation**:
   - Every request includes the token stored in cookies, allowing the server to verify its authenticity.
 
@@ -52,6 +80,23 @@ This document details the authentication process in the DevTinder app, focusing 
  //create a jwt token
     const token = await jwt.sign({ _id: user._id }, "999@Akshad", { expiresIn: "1d" })
 ```
+
+> [!CAUTION]
+> **Never hardcode the JWT secret**
+>
+> Anyone who knows `"999@Akshad"` can **sign their own tokens** for any user ID and log in as anyone. This code is public on GitHub, so this secret is effectively public. Use a long random value from an environment variable:
+>
+> ```bash
+> # generate once, put in .env as JWT_SECRET=...
+> node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+> ```
+>
+> ```javascript
+> const token = jwt.sign({ _id: user._id }, process.env.JWT_SECRET, { expiresIn: "1d" });
+> ```
+>
+> Also, `jwt.sign` and `jwt.verify` are **synchronous** when you don't pass a callback, so the `await` in front of them does nothing (harmless, but misleading).
+
 3. **Sending Token in Cookies**:
    - The generated token is added to cookies and sent back to the user as part of the response.
 
@@ -63,6 +108,18 @@ This document details the authentication process in the DevTinder app, focusing 
 - The `res.cookie` method is used to send cookies from the server to the client.
 - **Setup**:
   - Install `cookie-parser` middleware to parse and manage cookies easily.
+
+> [!WARNING]
+> **Correction: `res.cookie()` doesn't need `cookie-parser`**
+>
+> - **Setting** a cookie with `res.cookie()` is **built into Express**.
+> - **Reading** cookies from the request needs `cookie-parser`. Without it, `req.cookies` is `undefined`.
+>
+> ```javascript
+> const cookieParser = require("cookie-parser");
+> app.use(cookieParser());   // now req.cookies.token works
+> ```
+
 - Cookies can include settings like:
   - **Expiration Time**: Defines when the cookie will expire.
   - **HTTPOnly**: Ensures cookies are inaccessible via client-side scripts, reducing XSS risks.
@@ -72,6 +129,23 @@ This document details the authentication process in the DevTinder app, focusing 
 ```
 
 ---
+
+
+> [!IMPORTANT]
+> **The code above doesn't set the security flags it describes**
+>
+> As written, the cookie is readable by JavaScript and sent over plain HTTP. A safer version:
+>
+> ```javascript
+> res.cookie("token", token, {
+>   httpOnly: true,                                  // JS can't read it (blocks XSS theft)
+>   secure: process.env.NODE_ENV === "production",   // HTTPS only in production
+>   sameSite: "lax",                                 // not sent on cross-site POSTs (CSRF)
+>   maxAge: 24 * 60 * 60 * 1000,                     // match the JWT's 1 day expiry
+> });
+> ```
+>
+> Also note the mismatch in the original: the **cookie** expires in **8 hours** but the **JWT** in **1 day**. Keep them the same so behaviour is predictable.
 
 ## 5. JWT.io
 
@@ -85,6 +159,15 @@ This document details the authentication process in the DevTinder app, focusing 
 3. **Signature (Blue)**:
    - Verifies that the token was not tampered with and is signed by the server.
 
+> [!WARNING]
+> **A JWT is signed, not encrypted: anyone can read the payload**
+>
+> The header and payload are just **Base64URL-encoded JSON**. Paste any token into jwt.io, or run `atob(token.split(".")[1])` in the browser console, and you see its contents. The signature only proves **nobody changed it**. So:
+>
+> - Put only an ID and non-secret claims in the payload, never passwords, emails you want private, or other secrets.
+> - Anyone who has the token string **is** that user until it expires. Treat it like a password.
+
+
 ---
 
 ## 6. Security Concepts
@@ -96,6 +179,12 @@ This document details the authentication process in the DevTinder app, focusing 
   - Use `Secure` and `HTTPOnly` attributes for cookies.
   - Implement HTTPS to encrypt cookie transmission.
   - Rotate tokens periodically to limit exposure.
+
+> [!NOTE]
+> **One more attack to know with cookies: CSRF**
+>
+> Because the browser sends cookies **automatically**, a malicious site can make your browser submit a form to `devtinder.com/request/send/...` and your login cookie goes with it. **`SameSite=Lax`** (or `Strict`) stops the cookie being sent on those cross-site requests, which blocks most CSRF. (Chrome treats cookies without a `SameSite` attribute as `Lax` by default, but set it explicitly.)
+
 
 ---
 
@@ -136,11 +225,29 @@ module.exports = {
     userAuth
 }
 ```
+
+> [!NOTE]
+> **Use 401 for authentication failures**
+>
+> A missing, expired or invalid token means *"you are not authenticated"*, which is **`401 Unauthorized`**. `400 Bad Request` tells the frontend the request was malformed, so it won't know to send the user to the login page. Use **`403 Forbidden`** when the user *is* logged in but not allowed to do the action.
+>
+> ```javascript
+> } catch (err) {
+>   res.status(401).send("Please login");
+> }
+> ```
+
 ## What are `Schema.methods` in Mongoose?
 
 ### Definition:
 - `Schema.methods` is an object where you can define custom instance methods for a schema.
 - These methods are available on all documents created with the schema.
+
+> [!CAUTION]
+> **Use `function`, not an arrow function, for schema methods**
+>
+> Inside a schema method, `this` is the document. Arrow functions don't have their own `this`, so with `userSchema.methods.getJWT = async () => {...}` the value of `this` is `undefined` and `this._id` crashes. Always write `async function () { ... }`, as the example below does.
+
 
 ### Use Cases:
 1. **Password Management**:

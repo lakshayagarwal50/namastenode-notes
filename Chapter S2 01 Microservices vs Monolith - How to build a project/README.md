@@ -72,6 +72,35 @@ There are two main architectural approaches to building software projects: Monol
 | **Debugging**         | Easier in a single codebase but can be challenging for large apps. | More difficult due to distributed logging and monitoring.      |
 | **Developer Experience** | Easier for small teams working on a single codebase.        | Better for large teams as they can work independently on different services.|
 
+
+> [!NOTE]
+> **Clarifications on the comparison table**
+>
+> - **Code repo:** microservices don't *require* multiple repositories. Many companies (Google, Uber, Nx/Turborepo users) keep all services in one **monorepo**. "Many repos" is common, not a rule.
+> - **Fault isolation:** "issues in one service do not impact others" is the goal, not a guarantee. If the *payments* service is slow and the *checkout* service waits for it without a timeout, checkout goes down too (a **cascading failure**). You get isolation only with timeouts, retries, circuit breakers and queues.
+> - **Debugging:** in a monolith one stack trace shows the whole request. With microservices you need **distributed tracing** (for example OpenTelemetry) to follow one request across services.
+
+### The two shapes side by side
+
+```mermaid
+flowchart LR
+    subgraph Mono["Monolith: one deployable"]
+        direction TB
+        U1["Users module"] --- P1["Payments module"] --- N1["Notifications module"]
+        P1 --- DB1[("One database")]
+    end
+    subgraph Micro["Microservices: many deployables"]
+        direction TB
+        GW["API gateway"] --> U2["Users service"]
+        GW --> P2["Payments service"]
+        P2 -- "event" --> Q[["Message queue"]]
+        Q --> N2["Notifications service"]
+        U2 --- DB2[("Users DB")]
+        P2 --- DB3[("Payments DB")]
+    end
+    C1(["Client"]) --> Mono
+    C2(["Client"]) --> GW
+```
+
 ## Conclusion
 Choosing between Monolith and Microservices depends on project size, team structure, and specific requirements. Monolith architecture is simpler for smaller projects, while Microservices offer greater flexibility and scalability for larger, complex projects.
-

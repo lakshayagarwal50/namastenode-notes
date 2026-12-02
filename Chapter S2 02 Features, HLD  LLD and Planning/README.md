@@ -26,6 +26,12 @@ The DevTinder app is being built by following a structured development cycle sim
 ### 2. High-Level Design (HLD)
 - **Tech Planning**:
   - **Architecture**: The app will follow a microservices architecture with separate services for the frontend and backend.
+
+> [!NOTE]
+> **Clarification: a separate frontend and backend is not "microservices"**
+>
+> Splitting a React app from a Node API is a **client–server** (or two-tier) setup. The DevTinder **backend itself is a monolith**: one Express app, one deployable, one database, which is the right choice at this size. It would only be "microservices" if the backend were split into independently deployed services (for example an *auth service* and a *connections service*, each with its own data).
+
   - **Tech Stack**:
     - **Frontend**: React.js
     - **Backend**: Node.js
@@ -73,6 +79,13 @@ The DevTinder app is being built by following a structured development cycle sim
 - **PUT**: Updates the entire resource with new data. If any fields are missing, they may be reset or removed.
 - **PATCH**: Only updates specific fields of the resource, leaving the other fields unchanged.
 
+> [!TIP]
+> **Two more useful REST facts**
+>
+> - **Idempotency:** `GET`, `PUT` and `DELETE` are *idempotent* (sending the same request twice has the same effect as once). `POST` is not (two POSTs create two records). `PATCH` *can* be either.
+> - **PUT can also create:** `PUT /users/42` with a full body may create user 42 if it doesn't exist. `POST` is used when the **server** picks the new ID.
+
+
 ### REST APIs Needed
 1. **User Management APIs**:
    - `POST /signup`: Register a new user
@@ -87,6 +100,19 @@ The DevTinder app is being built by following a structured development cycle sim
    - `POST /reviewRequest`: Accept or reject a connection request
    - `GET /request`: Retrieve the list of requests (sent and received)
    - `GET /connections`: Get a list of established connections
+
+
+### High-level design
+
+```mermaid
+flowchart LR
+    B["Browser<br/>React app"] -- "HTTP + JSON<br/>cookie with JWT" --> API["Node.js + Express API"]
+    API --> AUTH["/signup /login /logout"]
+    API --> PROF["/profile ..."]
+    API --> REQ["/request/send<br/>/request/review"]
+    API --> USER["/user/connections<br/>/user/requests<br/>/user/feed"]
+    AUTH & PROF & REQ & USER --> DB[("MongoDB<br/>User,<br/>ConnectionRequest")]
+```
 
 ## Next Steps
 1. Finalize the database schema and API design.

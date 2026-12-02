@@ -27,12 +27,26 @@ To access the file, the client opens a socket connection. On the server side, th
 
 There can be multiple clients, and each client creates a socket connection to get data. After the data is received, the socket connection is closed. If the client needs to make another request, a new socket connection is created, data is retrieved, and the connection is closed again
 
+> [!NOTE]
+> **Update: connections are usually reused, not closed after every request**
+>
+> Opening a new connection per request was how **HTTP/1.0** worked. Since **HTTP/1.1**, connections are **kept alive** by default: the browser opens a TCP connection (plus a TLS handshake for HTTPS) once, then sends many requests over it. HTTP/2 goes further and runs many requests **at the same time** over one connection. Opening a connection is expensive, so reusing it is a big part of why modern sites feel fast.
+
+
 ## Q: Can I create multiple servers?
 **A :** Yes, you can create multiple HTTP servers.
 
   Now, suppose a user is sending a request. How do we know which server it should go to?
 
  When I mention creating an HTTP server, it means we are setting up two different Node.js applications. The distinction between these servers is defined by a port, which is a 4-digit number (e.g., port 3000).
+
+> [!WARNING]
+> **Correction: a port is not a 4-digit number**
+>
+> A port is a **16-bit number from 0 to 65535**, so it can have 1 to 5 digits (`80`, `443`, `3000`, `27017`, `65535`). Ports **below 1024** are *privileged*: on Linux and macOS a normal user can't listen on them without `sudo`. That matters for the example below, which uses port `999`: on Linux or macOS `server.listen(999)` fails with `Error: listen EACCES: permission denied`. Use a port like `3000` or `7777` for local development.
+>
+> Also, one Node.js **process** can run several servers on different ports. They don't have to be separate applications.
+
 
  For example, suppose an HTTP server with IP address `102.209.1.3`is running on port `3000` . This combination of IP address and port number (`102.209.1.3:3000` ) indicates which specific HTTP server the request should be routed to.
 
@@ -59,6 +73,12 @@ server.listen(port, () => {
 
 ```
  Now, I want to handle different responses for the URL 
+
+> [!WARNING]
+> **Mismatch in this example**
+>
+> The text says `localhost:3000/getsecretdata`, but the code listens on port **999** and checks for `/getSecretData`. URL paths are **case-sensitive**, so `/getsecretdata` would **not** match. Use the same port and the exact path in both places.
+
 `localhost:3000/getsecretdata`
 
 ```
@@ -75,6 +95,42 @@ server.listen(port, () => {
     console.log("Server running on port " + port)
 })
 
+```
+
+
+> [!CAUTION]
+> **Bug: missing `return` means `res.end()` runs twice**
+>
+> When the URL matches, the code calls `res.end("You are a human...")`, then keeps going and calls `res.end("server Created")` again. Node ignores the second call, but this pattern breaks as soon as there is code that writes headers or body (`Error [ERR_STREAM_WRITE_AFTER_END]`). Always `return` after sending a response:
+
+```javascript
+const http = require("node:http");
+const port = 3000; // not 999: ports below 1024 need admin rights
+
+const server = http.createServer((req, res) => {
+  if (req.url === "/getSecretData") {
+    return res.end("You are a human and the secret so chill");
+  }
+  res.end("server Created");
+});
+
+server.listen(port, () => console.log("Server running on port " + port));
+```
+
+### One request, end to end
+
+```mermaid
+sequenceDiagram
+    participant B as Browser (client)
+    participant OS as Server OS (port 3000)
+    participant N as Node.js http server
+    B->>OS: TCP handshake (once)
+    B->>N: GET /getSecretData
+    N->>N: createServer callback(req, res)
+    N-->>B: 200 "You are a human..."
+    Note over B,N: connection stays open (keep-alive)
+    B->>N: GET /
+    N-->>B: 200 "server Created"
 ```
 
 `We use Express to create a server. Express is a framework built on top of Node.js that makes our lives easier`.

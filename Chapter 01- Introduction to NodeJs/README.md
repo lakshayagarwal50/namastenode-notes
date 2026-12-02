@@ -34,10 +34,25 @@
 - Before Node.js, most web servers used the **Apache HTTP Server**, which followed a **blocking I/O** model, limiting the number of concurrent connections.  
 - Node.js introduced a **non-blocking I/O** model, allowing it to handle multiple requests efficiently with fewer system resources.  
 
+> [!NOTE]
+> **Clarification: Apache was not "blocking" in the simple sense**
+>
+> Apache itself is not slow or broken. Its classic models (`prefork` and `worker`) give each connection its own **process or thread**. While that thread waits for a disk or a network reply it sits idle, but it still holds memory (often several MB per thread). With thousands of slow or idle connections you run out of threads long before you run out of CPU. This is the famous **C10K problem**.
+>
+> Node.js avoids this with **one thread plus an event loop**. Waiting connections cost only a small entry in the operating system's event notifier (`epoll` on Linux, `kqueue` on macOS), not a whole thread. Modern Apache (`event` MPM) and Nginx use a similar event-driven idea.
+
+
 ### **5. The Evolution of NPM (Node Package Manager)**  
 - **NPM** is a package manager for Node.js, allowing developers to install and manage libraries easily.  
 - Developed by **Joyent** in **2010**, it was initially available for **macOS and Linux**.  
 - In **2011**, Microsoft collaborated to bring NPM to **Windows**.  
+
+> [!WARNING]
+> **Correction: who created npm, and what Microsoft did**
+>
+> - **npm was created by Isaac Z. Schlueter** (first release January 2010) as an independent open-source project, not developed by Joyent. Isaac later joined Joyent, and in 2014 he founded **npm, Inc.**, which GitHub (Microsoft) acquired in 2020.
+> - The **2011 Microsoft collaboration** (with Joyent) was about porting **Node.js itself** to Windows, using libuv as the cross-platform layer that replaced the Unix-only `libev`. npm followed once Node ran on Windows.
+
 
 ### **6. Leadership and Community Transitions**  
 
@@ -48,8 +63,30 @@
 - In **2014**, due to internal disagreements, **Fedor Indutny** forked Node.js and created **io.js**.  
 - In **2015**, the Node.js and io.js communities resolved their conflicts, merging back into a single project.  
 
+> [!NOTE]
+> **More precise history of the io.js fork**
+>
+> io.js was started in **December 2014** by a group of core contributors (Fedor Indutny created the fork, joined by others such as Isaac Schlueter, Ben Noordhuis and Bert Belder). They were unhappy with Joyent's slow release pace and corporate control. The projects merged under the new, neutral **Node.js Foundation**, and the first unified release was **Node.js 4.0 (September 2015)**. That is why Node's version numbers jump from 0.12 straight to 4.
+
+
 #### **c) Formation of the OpenJS Foundation**  
 - By **2019**, the **JS Foundation** and **Node.js Foundation** merged, forming the **OpenJS Foundation**, ensuring long-term community-driven development.  
+
+
+#### **Timeline at a glance**
+
+```mermaid
+timeline
+    title Node.js history
+    2009 : Ryan Dahl presents Node.js (V8 + event loop)
+    2010 : Isaac Schlueter releases npm
+         : Joyent sponsors Node.js
+    2011 : Node.js runs on Windows (Microsoft + Joyent, libuv)
+    2012 : Ryan Dahl steps down, Isaac Schlueter leads
+    2014 : io.js fork (December)
+    2015 : Node.js Foundation, io.js merges back, Node 4.0
+    2019 : JS Foundation + Node.js Foundation form OpenJS Foundation
+```
 
 ### **7. Present and Future of Node.js**  
 - Node.js continues to evolve with strong community support, making it one of the most popular JavaScript runtimes.  

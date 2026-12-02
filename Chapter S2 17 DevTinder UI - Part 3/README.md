@@ -20,6 +20,24 @@ DevTinder is a **MERN stack** web application designed to help developers **conn
 ### **1️⃣ Restricting Access for Unauthenticated Users**  
 - Implemented route protection to **prevent access** to certain pages without login.  
 - If the **JWT token is missing**, the user is **automatically redirected** to the login page.  
+
+> [!NOTE]
+> **How the frontend actually knows you're logged in**
+>
+> With an `HttpOnly` cookie the frontend **can't see the token**, so it can't check whether it's "missing". The reliable way is to **ask the server**: on app load, call `GET /profile/view`. A `200` means logged in (store the user in Redux); a `401` means not logged in (redirect to `/login`). That's also how the session survives a page refresh.
+
+```mermaid
+flowchart TD
+    A(["App loads / page refresh"]) --> B{"user already<br/>in Redux?"}
+    B -- "yes" --> OK(["Render page"])
+    B -- "no" --> C["GET /profile/view<br/>(cookie sent automatically)"]
+    C -- "200" --> D["dispatch(addUser(data))"] --> OK
+    C -- "401" --> E(["navigate('/login')"])
+```
+
+> [!TIP]
+> Hiding pages in the frontend is only for **user experience**. The real protection is the `userAuth` middleware on the backend, since anyone can call the API directly.
+
 - Improved user experience by ensuring proper authentication checks.  
 
 ### **2️⃣ Implemented Logout Feature**  

@@ -26,7 +26,9 @@
 2. Type the following command to check the installed Node.js version:
    ```bash
    node -v
-## 4.2. Writing Your First JavaScript Code in Visual Studio Code (VS Code)
+   ```
+
+## Writing Your First JavaScript Code in Visual Studio Code (VS Code)
 
 ### Step 1: Install Visual Studio Code
 1. Visit the [Visual Studio Code website](https://code.visualstudio.com/).
@@ -47,7 +49,7 @@
 2. Save the file.
 
 ### Step 4: Run the Code in VS Code Terminal
-1. Open the integrated terminal in VS Code by clicking on `View > Terminal` or using the shortcut `Ctrl + ``.
+1. Open the integrated terminal in VS Code by clicking on `View > Terminal` or using the shortcut ``Ctrl + ` `` (backtick).
 2. Ensure that you are in the correct directory where your `.js` file is saved.
 3. Run the code by typing the following command in the terminal:
 
@@ -73,6 +75,16 @@
 
     ```bash
     echo console.log("Hello, World!") > app.js
+
+> [!CAUTION]
+> **This `echo` trick works in CMD, but not in Windows PowerShell 5**
+>
+> In classic **Command Prompt** the line above writes `console.log("Hello, World!")` to the file as expected. In **Windows PowerShell 5.1** (the default PowerShell on many Windows machines), `>` saves the file as **UTF-16**, and Node then fails with `SyntaxError: Invalid or unexpected token`. In PowerShell use:
+>
+> `Set-Content app.js 'console.log("Hello, World!")'`
+>
+> On macOS or Linux use single quotes: `echo 'console.log("Hello, World!")' > app.js`
+
     ```
 
 ### Step 4: Run the JavaScript Code

@@ -29,6 +29,12 @@ Key improvements include:
 - Removed users from the feed once a request is sent, preventing duplicate interactions.  
 - Optimized Redux state to reflect changes immediately without requiring a page refresh.  
 
+> [!NOTE]
+> **"Real-time" here means "instant UI update"**
+>
+> The feed updates instantly because the app removes the card from Redux after the API call. It is **not** real-time in the networking sense: if **another** user sends you a request, you won't see it until you reload or refetch. True real-time updates need a persistent connection such as **WebSockets** (for example Socket.IO) or Server-Sent Events.
+
+
 ### **3️⃣ Created a Dynamic Login & Signup Form**  
 - Built a **reusable authentication form** to handle both **Login and Signup**.  
 - Reduced redundant code and improved maintainability.  

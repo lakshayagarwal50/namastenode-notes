@@ -54,6 +54,26 @@ This update includes:
 
 ---
 
+
+### Accept / reject: what happens on click
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant UI as Requests page
+    participant API as Backend
+    participant S as Redux store
+    U->>UI: clicks "Accept"
+    UI->>API: POST /request/review/accepted/:requestId
+    API-->>UI: 200 Connection request accepted
+    UI->>S: dispatch(removeRequest(requestId))
+    S-->>UI: requests list re-renders without it
+    Note over UI,S: Next visit to /connections fetches<br/>the new connection from the API
+```
+
+> [!TIP]
+> Update Redux **after** the API call succeeds (as above). If you remove the request first and the API then fails, the UI shows a state the server doesn't have.
+
 ## 🎯 Next Steps  
 
 - **Enhance Connection Request UI**: Improve animations and interaction buttons.    

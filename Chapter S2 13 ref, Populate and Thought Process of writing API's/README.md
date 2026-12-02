@@ -91,6 +91,32 @@ Today's focus is on using `ref`, `populate`, and implementing a structured thoug
     }
     );
 ```
+
+> [!CAUTION]
+> **Bug: `"intrested"` is misspelled in the query**
+>
+> The schema stores `"interested"`, but this query looks for `status: "intrested"`. It matches **nothing**, so every review attempt returns *404 request not found*. The same typo is in the "requests received" query below. Fix the spelling in both places (and consider a shared constant such as `STATUS.INTERESTED` so typos can't happen).
+
+### Review flow
+
+```mermaid
+sequenceDiagram
+    participant B as B (receiver)
+    participant API as POST /request/review/:status/:requestId
+    participant DB as MongoDB
+    B->>API: status = accepted, requestId = 66ab...
+    API->>API: userAuth sets req.user = B
+    API->>API: is status in [accepted, rejected]?
+    API->>DB: findOne({ _id: requestId, toUserId: B, status: "interested" })
+    alt request found
+        DB-->>API: the request
+        API->>DB: request.status = accepted, save()
+        API-->>B: 200 Connection request accepted
+    else not found (wrong id, not B's request, or already reviewed)
+        API-->>B: 404 request not found
+    end
+```
+
 ## Key Concepts
 
 ### 1. `ref` and `populate` in Mongoose
@@ -137,6 +163,14 @@ Today's focus is on using `ref`, `populate`, and implementing a structured thoug
    - Use `populate` to fetch only the `firstName` and `lastName` of the `fromUserId` user.
    - Exclude unnecessary fields to optimize the response payload.
 
+> [!NOTE]
+> **Two mismatches in the code below**
+>
+> - The route is spelled **`/user/requests/recieved`**, but the API list says `/user/requests/received`. A frontend calling the correct spelling gets a 404.
+> - The query uses `"intrested"` (see the bug note above).
+>
+> Also, `find()` always returns an **array** (empty if nothing matches), so `if (connectionRequests)` is always true. That's harmless here, but the check doesn't do anything.
+
 
 ```javascript
 
@@ -164,7 +198,7 @@ Today's focus is on using `ref`, `populate`, and implementing a structured thoug
         res.status(400).send("ERROR:" + error.message);
     }
     });
-  ```
+```
 ---
 
 ## API Details
@@ -223,3 +257,45 @@ userRouter.get("/user/connections", userAuth, async (req, res) => {
 ---
 
 
+> [!CAUTION]
+> **Bug: the connections API can return yourself instead of your connection**
+>
+> The query finds accepted requests where you are **either** sender or receiver, but then always returns `row.fromUserId`. For requests **you sent**, `fromUserId` is **you**, so your own profile shows up in your connection list and the other person is missing. Also `USER_SAFE_DATA` isn't defined in the snippet. Fixed version:
+
+```javascript
+const USER_SAFE_DATA = "firstName lastName photoUrl age gender about skills";
+
+userRouter.get("/user/connections", userAuth, async (req, res) => {
+  try {
+    const me = req.user._id;
+
+    const rows = await ConnectionRequestModel.find({
+      status: "accepted",
+      $or: [{ toUserId: me }, { fromUserId: me }],
+    })
+      .populate("fromUserId", USER_SAFE_DATA)
+      .populate("toUserId", USER_SAFE_DATA);
+
+    // return "the other person" in each connection
+    const data = rows.map((row) =>
+      row.fromUserId._id.equals(me) ? row.toUserId : row.fromUserId
+    );
+
+    res.json({ data });
+  } catch (error) {
+    res.status(400).send("ERROR: " + error.message);
+  }
+});
+```
+
+### What `populate` does
+
+```mermaid
+flowchart LR
+    Q["ConnectionRequest.find(...)"] --> R1["{ fromUserId: ObjectId('66a1'),<br/>toUserId: ObjectId('66b2'),<br/>status: 'accepted' }"]
+    R1 -- ".populate('fromUserId', 'firstName lastName')" --> Q2["second query:<br/>User.find({ _id: { $in: [...] } })"]
+    Q2 --> R2["{ fromUserId: { _id: '66a1',<br/>firstName: 'Akshay', lastName: 'Saini' },<br/>toUserId: ObjectId('66b2'), ... }"]
+```
+
+> [!NOTE]
+> `populate` is **not a join** inside MongoDB. Mongoose runs a **second query** and stitches the results together in Node. It's convenient, but each populated path costs an extra round trip; for heavy reporting queries, MongoDB's `$lookup` aggregation does the join in the database.

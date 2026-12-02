@@ -58,12 +58,23 @@ Relational Database Management Systems (RDBMS) like MySQL and PostgreSQL are pop
 ## NoSQL and MongoDB
 
 NoSQL databases can be classified into four main types: 
+
+> [!WARNING]
+> **Correction: the list below has five types, not four**
+>
+> The usual "four main types" are **document** (MongoDB), **key-value** (Redis, DynamoDB), **graph** (Neo4j) and **wide-column** (Cassandra, HBase). **Multi-model** databases (ArangoDB, Cosmos DB) are a fifth category that combines several of these in one engine.
+
 1 *Document Databases* 
 2 *Key-Value Databases* 
 3 *Graph Databases* 
 4 *Wide-Column Databases* 
 5 *Multi-Model Databases*
 
+
+> [!NOTE]
+> **Clarification: "NoSQL" doesn't mean "no transactions" or "no schema"**
+>
+> MongoDB has supported **multi-document ACID transactions** since version 4.0 (2018), and you can enforce a schema with MongoDB's `$jsonSchema` validation or with Mongoose (Season 2). The real difference is the data model: tables and joins vs. flexible documents. Pick the one that fits how your data is shaped and queried.
+
 ## SQL vs NoSQL
 ![Difference between SQL and NoSQL](SQL%20vs%20NoSQL.jpeg)
-

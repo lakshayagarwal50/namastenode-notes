@@ -99,6 +99,14 @@ The `require` statement in Node.js is used to import modules. Here’s a detaile
 
 1. **Resolve**: Node.js determines the full path of the module. It first checks if the module is a core module (like `fs` or `path`). If not, it looks in `node_modules` directories, and if the module is a file, it uses the provided path.
 
+> [!WARNING]
+> **Correction: the real resolution order**
+>
+> 1. **Core module?** `fs`, `path`, `node:http` and so on are returned immediately (they are also cached).
+> 2. **Starts with `./`, `../` or `/`?** It is a **file path**. Node tries the exact name, then `.js`, `.json`, `.node`, then a folder's `package.json` `"main"` or `index.js`. It does **not** search `node_modules` for these.
+> 3. **Otherwise** (a bare name like `express`), Node looks in `./node_modules`, then `../node_modules`, then each parent folder up to the root.
+
+
 2. **Load**: Node.js reads the file content and loads it into memory. If the file is in JavaScript, it will be treated as a script.
 
 3. **Wrap**: Node.js wraps the module code in a function to provide local scope. This function looks like:
@@ -110,6 +118,20 @@ The `require` statement in Node.js is used to import modules. Here’s a detaile
     ```
 
 4. **Compile**: Node.js compiles the module code to machine code or JavaScript code (if using a JavaScript file).
+
+> [!WARNING]
+> **Correction: steps 4–5 and the missing fifth step, caching**
+>
+> Node does not compile the module "to machine code or JavaScript". It hands the **wrapped source** to V8, which parses and runs it like any other JavaScript (see Chapter 08). The commonly taught five steps are:
+>
+> 1. **Resolve** the path
+> 2. **Load** the file contents
+> 3. **Wrap** the code in the module function (giving it `exports`, `require`, `module`, `__filename`, `__dirname`)
+> 4. **Evaluate**: run the wrapper, which fills `module.exports`
+> 5. **Cache** the result in `require.cache`
+>
+> **Caching is the important one.** The second `require('./myModule')` anywhere in your app does **not** run the file again; it returns the same `module.exports` object. That is why a module's top-level code (like a `console.log` or a DB connection) runs only once, and why two files that require the same module share its state.
+
 
 5. **Execute**: The compiled code is executed within the context of the wrapped function. The module code is run, and `module.exports` is populated with the exported values.
 
@@ -123,6 +145,21 @@ myModule.publicFunction(); // Logs: 'This is a public function'
 ```
 
 In this example, `require('./myModule')` goes through the above five-step mechanism to load and execute `myModule.js`.
+
+#### **`require()` flow, including the cache**
+
+```mermaid
+flowchart TD
+    A["require('./myModule')"] --> B{"Already in<br/>require.cache?"}
+    B -- "yes" --> Z["Return cached<br/>module.exports"]
+    B -- "no" --> C["1. Resolve<br/>core? path? node_modules?"]
+    C --> D["2. Load<br/>read file from disk"]
+    D --> E["3. Wrap<br/>function (exports, require, module,<br/>__filename, __dirname)"]
+    E --> F["4. Evaluate<br/>V8 runs the code,<br/>module.exports is filled"]
+    F --> G["5. Cache<br/>store in require.cache"]
+    G --> Z
+```
+
 
 ## Conclusion
 

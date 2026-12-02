@@ -17,6 +17,12 @@ Handles user authentication, including signup, login, and logout.
 - **POST `/login`**: Authenticate a user and issue a token.
 - **POST `/logout`**: Revoke the user's session.
 
+> [!WARNING]
+> **Correction: logging out does not revoke a JWT**
+>
+> The logout API only tells the browser to **delete its cookie**. The token itself is **still valid** until it expires (1 day here). If someone copied it earlier, it keeps working after the user "logs out". That's the trade-off of stateless JWTs. Real revocation needs server state, for example short-lived access tokens + refresh tokens stored in the DB, or a deny-list of logged-out token IDs.
+
+
 ---
 
 ### Profile Router
@@ -30,6 +36,17 @@ Manages user profile-related operations.
 ### Connection Request Router
 Handles connection requests between users with various statuses:
 - **Status Options**: `ignore`, `interested`, `accepted`, `rejected`.
+
+> [!CAUTION]
+> **The status names don't match across these notes, and that breaks the API**
+>
+> This list says `ignore`; the next chapter's API accepts `ignored`; the URL is spelled `intrested`; and the review queries in Chapter S2 13 search for `"intrested"`. Mongoose `enum` checks the **exact** string, so:
+>
+> - sending `ignored` to a schema whose enum has `ignore` fails with `` `ignored` is not a valid enum value ``
+> - querying `status: "intrested"` when documents store `"interested"` returns **nothing**
+>
+> Pick one spelling for each status (for example `ignored`, `interested`, `accepted`, `rejected`) and use it in the schema enum, the allowed-status arrays and the URLs.
+
 - **Endpoints**:
   - **POST `/request/send/intrested/:userId`**: Send a connection request to another user.
   - **POST `/request/ignored/:userId`**: Mark a request as ignored.
@@ -71,6 +88,36 @@ Handles operations related to connections, requests, and the user feed.
     module.exports = profileRouter;
 ```
 
+
+> [!NOTE]
+> **Mounting the routers, and a path mismatch**
+>
+> Each router file only defines routes. They are wired into the app in `app.js`:
+>
+> ```javascript
+> const authRouter = require("./routes/auth");
+> const profileRouter = require("./routes/profile");
+> const requestRouter = require("./routes/request");
+> const userRouter = require("./routes/user");
+>
+> app.use("/", authRouter);
+> app.use("/", profileRouter);
+> app.use("/", requestRouter);
+> app.use("/", userRouter);
+> ```
+>
+> Express tries the routers **in order** until one sends a response. Also, the example defines `GET /profile`, while the API list above says `GET /profile/view`; use `/profile/view` to match the design.
+
+```mermaid
+flowchart LR
+    R(["Incoming request"]) --> APP["app.js<br/>express.json(), cookieParser()"]
+    APP --> AR["authRouter<br/>/signup /login /logout"]
+    APP --> PR["profileRouter<br/>/profile/view /profile/edit"]
+    APP --> RR["requestRouter<br/>/request/send /request/review"]
+    APP --> UR["userRouter<br/>/user/connections /user/requests /user/feed"]
+    PR -. "userAuth middleware first" .-> PR
+```
+
 ### Benefits of Using Express Router:
 - **Modularity**: Separate files for each router improve code organization and readability.
 - **Scalability**: Easier to maintain and expand as the application grows.
@@ -109,6 +156,18 @@ Today's learning focuses on building key APIs for the DevTinder app:
 
 ---
 
+
+> [!TIP]
+> **Express has a helper for this**
+>
+> ```javascript
+> authRouter.post("/logout", (req, res) => {
+>   res.clearCookie("token").send("User logged out successfully");
+> });
+> ```
+>
+> `clearCookie` must be called with the same `path`/`domain` options the cookie was set with, or the browser keeps it. The text also says to set `httpOnly`/`secure` here, but the original code doesn't; with `clearCookie` you just repeat the options used in `res.cookie`.
+
 ## 2. Profile/Edit API
 
 ### Key Features:
@@ -145,6 +204,12 @@ Today's learning focuses on building key APIs for the DevTinder app:
 - Provides a secure mechanism for users to manage their profile information.
 
 ---
+
+
+> [!TIP]
+> **Why this edit API uses `save()` instead of `findByIdAndUpdate`**
+>
+> Assigning fields to `req.user` and calling `save()` runs **all schema validators** (`minLength`, `enum`, custom `validate`...) automatically, which `findByIdAndUpdate` skips without `runValidators: true`. Combined with `validateEditFields` (which blocks `emailId`, `password` and `_id`), it's a good pattern.
 
 ## Conclusion
 This structured approach to API development ensures that the DevTinder backend is organized, maintainable, and scalable. Using Express Router and clearly defined endpoints simplifies future feature additions and debugging.

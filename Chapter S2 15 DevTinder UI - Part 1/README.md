@@ -31,6 +31,18 @@ Currently, the frontend is in the **development phase**, with foundational setup
 - Successfully tested Tailwind classes to ensure proper integration.  
 
 ### **4️⃣ Installing & Configuring Daisy UI**  
+
+> [!CAUTION]
+> **Version trap: DaisyUI 5 needs Tailwind CSS 4**
+>
+> This project uses **Tailwind v3**, but `npm install daisyui` now installs **DaisyUI 5**, which only works with **Tailwind v4** (it's configured in CSS with `@plugin "daisyui";`, not in `tailwind.config.js`). With Tailwind 3, install the matching version:
+>
+> ```bash
+> npm install -D daisyui@4
+> ```
+>
+> Or move the whole project to Tailwind 4 + DaisyUI 5, following each library's current install guide.
+
 - Installed **Daisy UI**, a Tailwind-based component library, for pre-designed UI components.  
 - Configured Daisy UI within Tailwind settings to make components available globally.  
 - Tested Daisy UI components to verify proper rendering and styling.  
@@ -59,6 +71,21 @@ Currently, the frontend is in the **development phase**, with foundational setup
 - Styled the footer using Tailwind and Daisy UI for a **consistent design**.  
 
 ---
+
+
+### How the layout and routes fit together
+
+```mermaid
+flowchart TD
+    BR["#lt;BrowserRouter#gt;"] --> RS["#lt;Routes#gt;"]
+    RS --> BODY["Route path='/'<br/>element = #lt;Body /#gt;"]
+    BODY --> NAV["#lt;NavBar /#gt; always shown"]
+    BODY --> OUT["#lt;Outlet /#gt;<br/>child route renders here"]
+    BODY --> FOOT["#lt;Footer /#gt; always shown"]
+    OUT -.-> L["/login"]
+    OUT -.-> P["/profile"]
+    OUT -.-> F["/ (feed)"]
+```
 
 ## 🎯 Next Steps  
 

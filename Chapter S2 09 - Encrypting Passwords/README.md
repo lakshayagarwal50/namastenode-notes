@@ -47,6 +47,20 @@ module.exports = {
 ## 2. Password Encryption
 
 ### Why Encrypt Passwords?
+
+> [!WARNING]
+> **Correction: passwords are hashed, not encrypted**
+>
+> These are different things, and the difference matters:
+>
+> | | Encryption | Hashing (what bcrypt does) |
+> |---|---|---|
+> | Reversible? | **Yes**, with the key | **No**, one-way |
+> | If the database leaks | attacker who also gets the key reads every password | attacker must **guess** each password |
+> | Used for | data you need back (messages, files) | checking a password without storing it |
+>
+> Passwords should **never** be encrypted, because then anyone with the key can read them. This chapter's code is correct (it hashes); only the word "encrypt" is wrong.
+
 Storing plaintext passwords is highly insecure. Encrypting passwords ensures that even if the database is compromised, sensitive user data remains protected.
 
 ### Step 2: Hashing Passwords
@@ -54,11 +68,35 @@ Storing plaintext passwords is highly insecure. Encrypting passwords ensures tha
    - Install the `bcryptjs` package, which provides robust password hashing functionalities.
    - It is lightweight and specifically designed for Node.js applications.
 
+> [!NOTE]
+> **`bcryptjs` vs `bcrypt`**
+>
+> `bcryptjs` is a **pure JavaScript** implementation: no native build step, so it installs everywhere (good for learning, Windows, serverless). The `bcrypt` package uses native C++ and is noticeably **faster**, which lets you afford a higher cost factor. Both produce compatible hashes, so you can switch later.
+
+
 2. **`bcrypt.hash`**:
    - The `bcrypt.hash` function is used to transform the plaintext password into an irreversible hashed string.
    - **Arguments**:
      - **Plain Password**: The raw password entered by the user during signup.
      - **Salt Rounds**: Determines the complexity of the hashing process. A higher value makes the hash stronger but increases computation time. (Recommended value: 10–12 for general use cases.)
+
+> [!NOTE]
+> **What the "salt rounds" number really means**
+>
+> - It is a **cost factor**: the work doubles with each +1. Cost `10` means 2¹⁰ = 1,024 rounds; `12` is 4× slower than `10`.
+> - The **salt** is a random value bcrypt generates for you on every `hash()` call and stores **inside** the hash string, so you never store it separately:
+>
+> ```
+> $2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy
+> ```
+>
+> - `$2b$`: algorithm version
+> - `10$`: the cost factor
+> - next **22** characters (`N9qo8uLOickgx2ZMRZoMye`): the salt
+> - last **31** characters: the actual hash
+>
+> Because of the random salt, hashing the same password twice gives two **different** strings. That's why you must use `bcrypt.compare()`, not `===`.
+
 ```javascript
  const passwordHash = await bcrypt.hash(password, 10)
 ```
@@ -85,7 +123,44 @@ const isValidPassword = await bcrypt.compare(password, user.password)
    - Secure: Ensures no plaintext password is exposed during the process.
    - Efficient: Designed to handle comparisons quickly without compromising security.
 
+> [!WARNING]
+> **Correction: bcrypt is deliberately slow, and that is the point**
+>
+> `bcrypt.compare` re-hashes the typed password with the stored salt and cost, which takes about **50–100 ms** at cost 10. That's unnoticeable for one login but makes guessing millions of passwords from a leaked database extremely expensive. A "quick" password hash would be a weakness. (Fast hashes like SHA-256 or MD5 are wrong for passwords for exactly this reason.)
+
+
 ---
+
+
+### Signup and login flow
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as Express API
+    participant B as bcrypt
+    participant DB as MongoDB
+    rect rgba(60,135,58,0.08)
+    Note over C,DB: Signup
+    C->>A: POST /signup {email, password}
+    A->>A: validateSignupData(req)
+    A->>B: hash(password, 10)
+    B-->>A: "$2b$10$salt...hash"
+    A->>DB: save user with passwordHash
+    end
+    rect rgba(37,99,235,0.08)
+    Note over C,DB: Login
+    C->>A: POST /login {email, password}
+    A->>DB: findOne({ emailId })
+    DB-->>A: user (with stored hash)
+    A->>B: compare(password, user.password)
+    B-->>A: true / false
+    A-->>C: 200 Login successful / 401 Invalid credentials
+    end
+```
+
+> [!TIP]
+> On login failure, answer **"Invalid credentials"** whether the email or the password was wrong. Saying *"email not found"* tells attackers which emails are registered.
 
 ## Benefits of Encrypting Passwords
 
@@ -94,6 +169,10 @@ const isValidPassword = await bcrypt.compare(password, user.password)
 
 ### 2. Compliance
 - Password hashing complies with security standards and regulations (e.g., GDPR, HIPAA) that mandate secure handling of user data.
+
+> [!NOTE]
+> GDPR and HIPAA require "appropriate" protection of personal data. They don't name bcrypt or hashing specifically, but hashing passwords is the baseline any security review expects. Hashing alone doesn't make an app compliant.
+
 
 ### 3. Trustworthiness
 - Protecting user credentials builds trust and ensures users feel confident in the platform’s security.

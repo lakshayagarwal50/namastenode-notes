@@ -44,6 +44,15 @@ The POST API is used to receive data from the client. In the DevTinder app, this
 ### Process
 - **Step 1**: Set up a route that handles incoming POST requests.
 - **Step 2**: Extract data from the request body. Ensure data validation and sanitize inputs to prevent issues such as SQL injection or XSS.
+
+> [!WARNING]
+> **With MongoDB the risk is NoSQL injection and mass assignment, not SQL injection**
+>
+> There is no SQL here, but two very real problems apply to the code below:
+>
+> - **Mass assignment:** `new User(req.body)` saves whatever the client sends. A user could add fields you never intended them to set (say `isAdmin: true` if that field exists in the schema). Pick fields explicitly: `const { firstName, lastName, emailId, password } = req.body`.
+> - **Operator injection:** if a client sends `{"emailId": {"$ne": null}}`, then `User.findOne({ emailId: req.body.emailId })` matches the **first user in the database**. Validate that values are strings, or turn on `mongoose.set('sanitizeFilter', true)`.
+
 - **Step 3**: Once validated, structure the data appropriately before pushing it into the database.
 - **Step 4**: Handle errors or success responses based on database operations to provide feedback to the client.
 
@@ -104,6 +113,12 @@ When `findOne()` is used with duplicate email documents in the database, MongoDB
 
 ### Key Points
 - **Ordering**: MongoDB does not guarantee a specific order unless specified with an index. The document returned will typically be the first found, according to the insertion order.
+
+> [!WARNING]
+> **Correction: only `.sort()` guarantees order**
+>
+> An index alone does not guarantee the order of results; neither does insertion order (MongoDB returns documents in "natural order", which can change after updates or on a replica set). If the order matters, say so: `User.findOne({ emailId }).sort({ createdAt: 1 })`. Better still, make duplicates impossible with a unique index on `emailId`.
+
 - **Best Practice**: To avoid duplicates, enforce uniqueness in fields like email by using unique indexes.
 ```javascript
     //user API to find the single user by by email
@@ -126,6 +141,30 @@ When `findOne()` is used with duplicate email documents in the database, MongoDB
     })
 ```
 ---
+
+
+> [!CAUTION]
+> **Bug: `findOne()` returns a document or `null`, never an array**
+>
+> - When a user exists, `users.length` is `undefined`, so the check is meaningless.
+> - When **no** user exists, `users` is `null`, and `null.length` throws `TypeError: Cannot read properties of null`. The `catch` then replies *"Something went wrong"* instead of *"User not found"*.
+>
+> Also, sending a body with a **GET** request is discouraged (many clients and proxies drop it). Use a query parameter instead. Fixed version:
+
+```javascript
+// GET /user?emailId=someone@example.com
+app.get("/user", async (req, res) => {
+  try {
+    const user = await User.findOne({ emailId: req.query.emailId });
+    if (!user) {
+      return res.status(404).send("User not found");
+    }
+    res.send(user);
+  } catch (err) {
+    res.status(400).send("Something went wrong");
+  }
+});
+```
 
 ## 5. Delete API - Removing Documents from Database
 
@@ -151,6 +190,13 @@ app.delete("/user", async (req, res) => {
 })
 ```
 ---
+
+
+> [!NOTE]
+> **Small improvements to the delete API**
+>
+> - `findByIdAndDelete` returns `null` when nothing matched, but the code always answers *"User deleted Successfully"*. Check the result and send `404` if it is `null`.
+> - A **DELETE** body has the same problem as a GET body. The REST way is to put the ID in the URL: `app.delete("/user/:userId", ...)` and read `req.params.userId`.
 
 ## 6. PATCH vs PUT API
 
@@ -190,5 +236,46 @@ app.patch("/user", async (req, res) => {
 })
 ```
 ---
+
+
+> [!WARNING]
+> **Three things to know about `findByIdAndUpdate`**
+>
+> 1. **Schema validators do NOT run on updates by default.** `minLength`, `enum`, custom `validate()` and so on only run on `save()` / `create()`. Add `{ runValidators: true }` or invalid data goes straight into the database.
+> 2. `{ returnDocument: "before" }` returns the document **as it was before** the update, so `console.log(user)` shows old data. Use `"after"` to get the updated version.
+> 3. The first argument should be the **id itself**. `findByIdAndUpdate({ _id: userId }, ...)` happens to work because Mongoose unwraps it, but the intended form is `findByIdAndUpdate(userId, ...)`.
+
+```javascript
+app.patch("/user/:userId", async (req, res) => {
+  try {
+    const user = await User.findByIdAndUpdate(req.params.userId, req.body, {
+      returnDocument: "after",
+      runValidators: true,
+    });
+    if (!user) return res.status(404).send("User not found");
+    res.send(user);
+  } catch (err) {
+    res.status(400).send("Update failed: " + err.message);
+  }
+});
+```
+
+### Request lifecycle of these APIs
+
+```mermaid
+sequenceDiagram
+    participant C as Client (Postman)
+    participant E as Express
+    participant M as Mongoose
+    participant DB as MongoDB
+    C->>E: POST /signup  { JSON body }
+    E->>E: express.json() parses body into req.body
+    E->>M: new User(req.body).save()
+    M->>M: schema validation
+    M->>DB: insertOne(document)
+    DB-->>M: ok
+    M-->>E: saved document
+    E-->>C: 200 "User added successfully"
+```
 
 This README is part of the DevTinder backend documentation. Expand upon these notes as you dive deeper into API handling and database management.

@@ -87,6 +87,12 @@ curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
 sudo apt-get install -y nodejs
 ```
 
+
+> [!WARNING]
+> **Node.js 20 is end-of-life (April 2026)**
+>
+> `setup_20.x` installs a version that no longer gets security fixes. Use the current **LTS** line from nodejs.org (for example `setup_24.x` or newer), and use the same major version locally. An alternative that makes switching versions easy is **nvm**: `nvm install --lts`.
+
 Verify installation:
 
 ```
@@ -140,6 +146,27 @@ sudo systemctl restart nginx
 ```
 ----------
 
+
+> [!IMPORTANT]
+> **Two fixes for this step**
+>
+> 1. **`scp` is for copying between machines.** On the same server use `cp`, and clear the old files first (the steps above say "removed the default files", but no command does that):
+>
+> ```bash
+> sudo rm -rf /var/www/html/*
+> sudo cp -r dist/* /var/www/html/
+> ```
+>
+> 2. **React Router pages give 404 on refresh.** Nginx looks for a real file called `/profile`, doesn't find one, and returns 404. Tell it to fall back to `index.html` so React Router can handle the URL. In `/etc/nginx/sites-available/default`:
+>
+> ```nginx
+> location / {
+>     try_files $uri $uri/ /index.html;
+> }
+> ```
+>
+> Then check and reload: `sudo nginx -t && sudo systemctl reload nginx`.
+
 ### **7️⃣ Enable Port 80 in AWS Security Group**
 
 To allow HTTP traffic, update your security group settings:
@@ -151,7 +178,31 @@ To allow HTTP traffic, update your security group settings:
     -   **Source**: Anywhere (0.0.0.0/0)      
 3.  Save changes and refresh your EC2 instance.
 
+> [!NOTE]
+> **No restart needed, but watch the public IP**
+>
+> Security group changes apply **immediately**; you don't need to refresh or restart the instance. Note also that an EC2 instance's **public IP changes every time it is stopped and started**. Attach an **Elastic IP** so the address (and later your domain's DNS record and Atlas allow-list) stays valid.
+
+
 Your frontend should now be accessible via your EC2 public IP.
+
+
+### What happens when someone opens the site
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant SG as AWS Security Group
+    participant N as Nginx on EC2 (port 80)
+    B->>SG: GET http://public-ip/
+    SG->>N: port 80 is allowed
+    N-->>B: /var/www/html/index.html
+    B->>N: GET /assets/index-a1b2.js
+    N-->>B: built React bundle
+    Note over B: React Router takes over,<br/>navigation happens in the browser
+    B->>N: refresh on /profile
+    N-->>B: try_files falls back to index.html
+```
 
 ## 🎯 **Next Steps**
 

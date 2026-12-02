@@ -94,6 +94,13 @@ https.get("https://dummyjson.com/products/1", (res) => {
 
 - **Execution**:
   - Asynchronous HTTP request managed by libuv.
+
+> [!NOTE]
+> **Clarification: not everything "managed by libuv" uses the thread pool**
+>
+> - `https.get` (network) uses the **OS's async sockets** (epoll / kqueue). No thread pool thread is used, however many requests are in flight.
+> - `crypto.pbkdf2` and `fs.readFile` use the **libuv thread pool** (4 threads by default). Run 5 `pbkdf2` calls at once and the 5th waits for a free thread.
+
   - The request does not block the event loop.
   - The callback is called when the data is fetched.
 
@@ -147,8 +154,41 @@ console.log("multiplication result is: ", c);
 - **Explanation**:
   - `console.log("Hello world");` executes immediately, printing "Hello world".
   - `setTimeout(() => { console.log("call me ASAP"); }, 0);` schedules a callback to be executed as soon as the call stack is empty. Even though the timeout is set to 0 milliseconds, the callback is placed in the event queue and will run after the current stack of synchronous code has completed.
+
+> [!NOTE]
+> **Clarification: what `setTimeout(fn, 0)` really guarantees**
+>
+> - Node treats a delay of `0` as **1 ms**. The callback is never run "immediately"; it runs in the **timers phase** of a later event loop iteration, after the call stack is empty.
+> - "As soon as the call stack is empty" is a little too strong. Any `process.nextTick` callbacks and resolved Promises run **before** it, and so can other callbacks the loop reaches first. `0` means "as soon as possible after the current code", not "next".
+>
+> Expected output of the example:
+>
+> ```
+> Hello world
+> multiplication result is:  22637556228
+> call me ASAP
+> ```
+
   - `mulFn(x, y)` performs a synchronous multiplication of `a` and `b`, returning the result, which is then logged immediately.
   - The output of the `setTimeout` callback ("call me ASAP") appears after all the synchronous code has executed, illustrating the non-blocking nature of asynchronous operations.
+
+
+### What happens step by step
+
+```mermaid
+sequenceDiagram
+    participant S as Call stack (V8)
+    participant L as libuv timers
+    participant Q as Event loop
+    S->>S: console.log("Hello world")
+    S->>L: setTimeout(cb, 0) registers a 1 ms timer
+    S->>S: mulFn(a, b) runs synchronously
+    S->>S: console.log("multiplication result is", c)
+    Note over S: Main script finished, stack is empty
+    L-->>Q: timer expired, cb is ready
+    Q->>S: timers phase pushes cb onto the stack
+    S->>S: console.log("call me ASAP")
+```
 
 ## Summary
 

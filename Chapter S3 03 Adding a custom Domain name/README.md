@@ -32,6 +32,10 @@ This document outlines the process of mapping a **custom domain name** to the de
 - Replaced GoDaddy’s default name servers with those provided by Cloudflare.
 - Saved changes and waited for DNS propagation (may take a few minutes to a few hours).
 
+> [!NOTE]
+> Name server changes can take **up to 24–48 hours** to reach every resolver worldwide, though it's often done within an hour. Cloudflare emails you when the domain becomes active.
+
+
 ---
 
 ## 🎯 Next Steps
@@ -42,6 +46,30 @@ This document outlines the process of mapping a **custom domain name** to the de
 - Test the domain to ensure it loads the DevTinder app successfully.
 
 ---
+
+
+> [!WARNING]
+> **Pick Cloudflare's "Full (strict)" SSL mode, not "Flexible"**
+>
+> In **Flexible** mode Cloudflare talks to your server over plain **HTTP**, so traffic between Cloudflare and EC2 is unencrypted. And if Nginx redirects HTTP → HTTPS, you get an endless **redirect loop** (`ERR_TOO_MANY_REDIRECTS`). Install a certificate on the server (Let's Encrypt via `certbot`, or a free Cloudflare Origin Certificate) and use **Full (strict)**.
+
+### How a visitor reaches the app once DNS is set up
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant R as DNS resolver
+    participant CF as Cloudflare
+    participant EC2 as Nginx on EC2
+    B->>R: where is devtinder.example.com?
+    R->>CF: ask the domain's name servers (set at GoDaddy)
+    CF-->>R: A record: a Cloudflare edge IP (proxied)
+    R-->>B: IP address
+    B->>CF: HTTPS request
+    CF->>EC2: forwards to your Elastic IP
+    EC2-->>CF: response
+    CF-->>B: response (cached / protected by Cloudflare)
+```
 
 ## 🔥 Conclusion  
 Domain mapping is now in progress using **Cloudflare and GoDaddy**. This step is essential for making DevTinder publicly available through a branded URL. The next focus will be on DNS record configuration and secure HTTPS setup. still some steps to do🌐🚀

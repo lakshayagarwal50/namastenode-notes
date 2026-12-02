@@ -25,6 +25,30 @@ Today's learning covers advanced concepts in MongoDB and Mongoose, including cre
     - `rejected`
   - Any other value will throw a validation error using the `enum` type.
 
+> [!NOTE]
+> **What the schema looks like**
+>
+> ```javascript
+> const connectionRequestSchema = new mongoose.Schema(
+>   {
+>     fromUserId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+>     toUserId:   { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+>     status: {
+>       type: String,
+>       required: true,
+>       enum: {
+>         values: ["ignored", "interested", "accepted", "rejected"],
+>         message: "{VALUE} is an incorrect status type",
+>       },
+>     },
+>   },
+>   { timestamps: true }
+> );
+> ```
+>
+> Notice `ignored` here vs. `ignore` in the list above. Use **one** spelling everywhere (see the note in Chapter S2 11).
+
+
 - **Custom Validators**:
   - Ensure only the predefined status values are accepted.
   - Provide meaningful error messages for invalid inputs.
@@ -44,6 +68,24 @@ Today's learning covers advanced concepts in MongoDB and Mongoose, including cre
    - Ensure that only one connection request can exist between two users, regardless of the direction (`fromUserId` to `toUserId` or vice versa).
    - If a request already exists, respond with a status indicating it was sent previously.
 
+> [!TIP]
+> **The duplicate check in code**
+>
+> ```javascript
+> const existing = await ConnectionRequest.findOne({
+>   $or: [
+>     { fromUserId, toUserId },
+>     { fromUserId: toUserId, toUserId: fromUserId },
+>   ],
+> });
+> if (existing) {
+>   return res.status(409).json({ message: "Connection request already exists" });
+> }
+> ```
+>
+> `409 Conflict` is the most fitting status code for "this already exists". Also check that `toUserId` belongs to a real user (`User.findById`), or people can send requests to random IDs.
+
+
 3. **Database Operation**:
    - Adds the `fromUserId`, `toUserId`, and `status` to the database upon successful validation.
 
@@ -56,9 +98,41 @@ Today's learning covers advanced concepts in MongoDB and Mongoose, including cre
   - Use `.pre` middleware in the Mongoose schema to validate that the `fromUserId` is not the same as the `toUserId`.
   - Throw an error if the condition (`fromUserId !== toUserId`) is not met.
 
+> [!CAUTION]
+> **Bug trap: `===` / `!==` doesn't work on ObjectIds**
+>
+> `fromUserId` and `toUserId` are `ObjectId` **objects**. Two different objects are never `===`, even with the same value, so `fromUserId !== toUserId` is **always true** and the self-request check never fires. Compare with `.equals()`:
+>
+> ```javascript
+> connectionRequestSchema.pre("save", function () {
+>   if (this.fromUserId.equals(this.toUserId)) {
+>     throw new Error("You cannot send a connection request to yourself");
+>   }
+> });
+> ```
+>
+> Use a regular `function` (not an arrow) so that `this` is the document.
+
+
 ### Benefits of Using `.pre` Middleware:
 - Centralized validation logic directly within the schema.
 - Ensures the database remains consistent by preventing invalid operations at the schema level.
+
+
+### Lifecycle of a connection request
+
+```mermaid
+stateDiagram-v2
+    [*] --> interested: A sends "interested" to B
+    [*] --> ignored: A swipes "ignore" on B
+    interested --> accepted: B accepts
+    interested --> rejected: B rejects
+    ignored --> [*]
+    accepted --> [*]
+    rejected --> [*]
+```
+
+Only `ignored` and `interested` can be **created** (send API); only an `interested` request can be **reviewed** (accept/reject API), and only by its receiver.
 
 ## 4. Indexing in MongoDB
 
@@ -72,6 +146,12 @@ Today's learning covers advanced concepts in MongoDB and Mongoose, including cre
 
 ### Automatic Indexing:
 - Fields marked with `unique: true` in a schema automatically have an index created for them by MongoDB.
+
+> [!NOTE]
+> **Clarification: Mongoose creates that index, not MongoDB**
+>
+> MongoDB automatically indexes only the **`_id`** field. For `unique: true` (or `index: true`), **Mongoose** sends a `createIndex` command when the app starts (the `autoIndex` option, on by default). In production, teams often turn `autoIndex` off and create indexes deliberately, because building an index on a big collection is expensive.
+
   - Example: Unique fields like `email` or `username`.
 
 ### Custom Indexing:
@@ -85,6 +165,16 @@ Today's learning covers advanced concepts in MongoDB and Mongoose, including cre
 ### What are Compound Indexes?
 - Compound indexes are indexes created on multiple fields in a collection.
 - They improve the performance of queries that filter or sort on multiple fields.
+
+> [!TIP]
+> **The compound index for this chapter**
+>
+> ```javascript
+> connectionRequestSchema.index({ fromUserId: 1, toUserId: 1 });
+> ```
+>
+> **Field order matters.** This index helps queries on `fromUserId` alone, or on `fromUserId` + `toUserId`, but **not** queries on `toUserId` alone (an index is used from the left, like a phone book sorted by last name, then first name). The "requests received" API filters by `toUserId`, so it benefits from its own index: `connectionRequestSchema.index({ toUserId: 1, status: 1 })`.
+
 
 ### Use Cases:
 - Queries involving multiple fields, such as filtering users by `city` and `age`.

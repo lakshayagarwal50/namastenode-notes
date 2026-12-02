@@ -62,6 +62,17 @@ In the example above, `secret` is not accessible outside `data.js` because it wa
 ### .cjs Modules (CommonJS)
 
 - **File Extension:** `.js` or `.cjs`
+
+> [!WARNING]
+> **Correction: a `.js` file is not always CommonJS**
+>
+> Node decides how to treat `.js` files from the nearest `package.json`:
+>
+> - no `"type"` field, or `"type": "commonjs"`: `.js` files are **CommonJS**
+> - `"type": "module"`: `.js` files are **ES Modules**, and `require` / `module.exports` stop working in them
+>
+> `.cjs` is **always** CommonJS and `.mjs` is **always** ESM, whatever `package.json` says. That is why the explicit extensions exist.
+
 - **Module System:** CommonJS
 - **Usage:** `require()` and `module.exports`
 
@@ -99,6 +110,19 @@ console.log(greet('World')); // Output: Hello, World!
 
 - **Syntax:** `.cjs` uses `require` and `module.exports`, while `.mjs` uses `import` and `export`.
 - **Compatibility:** `.mjs` is the standard ES Module syntax and is compatible with modern JavaScript, while `.cjs` is used for legacy Node.js modules.
+
+> [!NOTE]
+> **Clarification: CommonJS is not "legacy only"**
+>
+> ES Modules are the JavaScript standard and the better choice for new code, but CommonJS is still fully supported and extremely common across npm. A few practical differences matter more than "old vs new":
+>
+> | | CommonJS (`require`) | ES Modules (`import`) |
+> |---|---|---|
+> | Loading | synchronous, at the line where `require` runs | parsed and linked before any code runs |
+> | `__dirname`, `__filename` | available | not available (use `import.meta.dirname` in Node 20.11+) |
+> | Top-level `await` | not allowed | allowed |
+> | Mixing | can `require()` ESM in Node 22+ (synchronous ESM only) | can `import` CommonJS packages |
+
 - **Use Case:** Use `.mjs` for new projects or when using features of ES Modules, and `.cjs` for legacy code or when using the CommonJS module system.
 
 ## Summary

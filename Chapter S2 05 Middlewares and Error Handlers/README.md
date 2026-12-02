@@ -37,6 +37,12 @@ In Express, `next` is a callback function that allows you to control the flow of
 - It must be called within a middleware function for the request to proceed further.
 - If not called, the request will be left hanging, and the server won't send a response.
 
+> [!NOTE]
+> **Clarification: only if the middleware also doesn't respond**
+>
+> A middleware must do **one** of two things: call `next()` **or** send a response (`res.send`, `res.json`, `res.end`...). The request hangs only when it does **neither**. And never do **both**: sending a response and then calling `next()` leads to `Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client` when a later handler responds again.
+
+
 ### 2. How to Use `next()`
 - **Basic Usage**:
   ```javascript
@@ -76,6 +82,13 @@ app.get('/skip', (req, res) => {
 ```
 - Here, the second handler will be skipped, and the request will be passed directly to the third handler.
 
+> [!NOTE]
+> **Two details about `next('route')`**
+>
+> - The log message in the first handler is misleading: that handler **does run** (it prints *"This handler will be skipped"*). It is the **second** handler in the same route that gets skipped.
+> - `next('route')` only works in `app.get()`, `app.post()`, `router.get()` and the like. In `app.use()` / `router.use()` it behaves like a plain `next()`.
+
+
 ## Middlewares in Express.js
 
 ### 1. What is Middleware?
@@ -99,6 +112,12 @@ app.get('/skip', (req, res) => {
   - **Pass control** to the next middleware by calling `next()`.
   - **End the request-response cycle** by sending a response.
 - Middleware functions are executed sequentially unless `next()` is invoked, which passes control to the next middleware or route handler.
+
+> [!WARNING]
+> **Correction: this sentence is backwards**
+>
+> Express does **not** run all middlewares automatically. It runs the **first** matching one and moves to the next **only when `next()` is called**. Correct version: *"Middleware functions run one after another, and each one passes control onward by calling `next()`."*
+
 - Behind the scenes, Express creates a **middleware stack** and processes it in order. If `next()` is not called, the request gets stuck and no further processing occurs.
 
 ### Example of Middleware Flow
@@ -188,7 +207,6 @@ app.get('/error', (req, res) => {
 ## Difference Between `app.use()` and `app.all()` in Express.js
 
 
-
 | Feature             | `app.use()`                                | `app.all()`                                  |
 |---------------------|--------------------------------------------|----------------------------------------------|
 | **Purpose**          | Mounts middleware functions or sub-routers to all or specific routes | Matches all HTTP methods (GET, POST, PUT, DELETE, etc.) on a specific route |
@@ -198,6 +216,18 @@ app.get('/error', (req, res) => {
 | **Functionality**    | Middleware is invoked sequentially until the next middleware or route handler is reached | Executes for any HTTP method (GET, POST, PUT, etc.) on the specified path |
 
 ---
+
+
+> [!IMPORTANT]
+> **The difference the table misses: prefix matching**
+>
+> | Request | `app.use('/user', fn)` | `app.all('/user', fn)` |
+> |---|---|---|
+> | `GET /user` | runs | runs |
+> | `POST /user` | runs | runs |
+> | `GET /user/42/photos` | **runs** (path starts with `/user`) | does **not** run (exact path only) |
+>
+> Also, inside `app.use('/user', fn)`, `req.url` has the `/user` part **stripped** (`/42/photos`), while `req.originalUrl` keeps the full path.
 
 ## Examples
 
@@ -231,6 +261,18 @@ Error-handling middleware in Express is used to catch and manage errors that occ
 - Error-handling middleware is defined with **four** parameters: `(err, req, res, next)`.
 - Express identifies it as an error handler because it includes the `err` parameter as the first argument.
 
+> [!WARNING]
+> **Correction: Express looks at the number of parameters, not the name**
+>
+> Express checks the function's **arity** (`fn.length === 4`). The name `err` doesn't matter, and the position alone isn't enough: if you write `(err, req, res)` with only **three** parameters, Express treats it as a **normal** middleware and your error handler never runs. Always declare all four, even if you don't use `next`. Also register it **after** all routes.
+>
+> **How errors reach it:**
+>
+> - `throw` inside a **sync** handler: caught automatically.
+> - Calling `next(err)`: always works.
+> - A rejected Promise / `throw` inside an **async** handler: caught automatically in **Express 5**; in **Express 4** it is *not* caught (the request hangs and Node logs an unhandled rejection) unless you wrap it in `try/catch` and call `next(err)`.
+
+
 ### Example of Error-Handling Middleware
 ```javascript
 // Define error-handling middleware
@@ -241,5 +283,16 @@ app.use((err, req, res, next) => {
 ```
 
 
+## Request flow through middlewares
 
-
+```mermaid
+flowchart LR
+    R(["Request"]) --> M1["Logger<br/>app.use(...)"]
+    M1 -- "next()" --> M2{"Auth middleware<br/>app.use('/admin')"}
+    M2 -- "not authorized:<br/>res.status(401)" --> X(["Response sent,<br/>chain stops"])
+    M2 -- "next()" --> H["Route handler<br/>app.get('/admin/getAllData')"]
+    H -- "res.send()" --> OK(["200 Response"])
+    H -- "throw / next(err)" --> E["Error handler<br/>(err, req, res, next)"]
+    M1 -- "next(err)" --> E
+    E --> ER(["500 Response"])
+```

@@ -10,6 +10,12 @@ In today's learning, I explored data sanitization and schema validation features
 ## Schema Types in Mongoose
 Mongoose provides various schema types and properties that can be used to enforce data validation and sanitization. Key properties include:
 
+> [!NOTE]
+> **Reading the snippets below**
+>
+> The `` ` `` backticks inside the code blocks are only there to **highlight** the option being discussed. They are not valid JavaScript, so remove them if you copy the code. For example, `` `required: true,` `` should be just `required: true,`.
+
+
 ### 1. `required`
 - Ensures that a field must be provided before a document is saved.
 ```javascript
@@ -23,6 +29,16 @@ firstName: {
 
 ### 2. `unique`
 - Specifies that the value in the field must be unique across the collection.
+
+> [!WARNING]
+> **Correction: `unique` is not a validator**
+>
+> `unique: true` doesn't check anything in Mongoose. It tells Mongoose to **create a unique index** in MongoDB, and the **database** rejects duplicates with an `E11000 duplicate key error`, not a Mongoose `ValidationError`. Consequences:
+>
+> - If the collection **already has duplicates**, the index can't be built and duplicates keep getting in.
+> - The index is created in the background when the app starts (`autoIndex`), so very early inserts can race it.
+> - Your error handling has to catch `err.code === 11000` separately from validation errors.
+
 ```javascript
 emailId: {
         type: String,
@@ -65,8 +81,17 @@ emailId: {
        `trim: true`
    }
 
+
+```
+
 ### 6. `minLength` and `maxLength`
 - Ensures that the length of a string field falls within a specified range.
+
+> [!CAUTION]
+> **Bug: `maxLenght` is a typo, so there is no maximum length**
+>
+> The option is spelled **`maxLength`**. Mongoose **silently ignores** unknown options, so with `maxLenght: 50` a 5,000-character first name is accepted without any error. (Tested on Mongoose 9: `maxLength: 5` rejects `"abcdefgh"`, `maxLenght: 3` accepts it.) The same typo appears in the `required` example above.
+
 ```javascript
 firstName: {
         type: String,
@@ -111,6 +136,25 @@ gender: {
 
 ## Custom Validator Function
 Custom validators can be used to enforce more complex validation logic. For example, a custom validator for the `age` field can ensure that only values meeting a specific condition are accepted.
+
+> [!NOTE]
+> **The text says `age` but the example shows `gender`**
+>
+> And for a fixed list of values, `enum` is simpler and gives a clean error message:
+>
+> ```javascript
+> gender: {
+>   type: String,
+>   lowercase: true,   // "Male" is stored as "male"
+>   enum: {
+>     values: ["male", "female", "others"],
+>     message: "{VALUE} is not a valid gender",
+>   },
+> },
+> ```
+>
+> With the custom `validate()` version, `"Male"` (capital M) is **rejected**, because the check is case-sensitive and there's no `lowercase: true`.
+
 ```javascript
 gender: {
         type: String,
@@ -123,6 +167,12 @@ gender: {
         }`
     }
 ```
+
+
+> [!IMPORTANT]
+> **Validators only run on `save()` and `create()` by default**
+>
+> Everything in this chapter (`required`, `minLength`, `min`, `enum`, `validate`) is checked when you call `save()` or `create()`. It is **skipped** for `updateOne`, `updateMany` and `findByIdAndUpdate` unless you pass `{ runValidators: true }`. Even then, update validators only check the fields being updated, and `this` inside a custom validator is not the document.
 
 ## API-Level Validations
 
@@ -197,6 +247,20 @@ Now focus  on learning how to use the `validator.js` library for advanced data v
             }
         }
 ```
+
+
+> [!CAUTION]
+> **Never put the password in an error message**
+>
+> `throw new Error("Enter a strong password :" + value)` copies the user's password into the error. That error is usually **logged** and often **sent back** in the API response (`res.send("ERROR: " + err.message)`), so plain-text passwords end up in log files. Say what is wrong, not what was typed:
+>
+> ```javascript
+> if (!validator.isStrongPassword(value)) {
+>   throw new Error("Password must be 8+ characters with upper, lower, number and symbol");
+> }
+> ```
+>
+> The same applies, to a lesser degree, to echoing emails in errors.
 
 ## Benefits of Using Validator.js
 - **Improved Data Integrity**: Ensures only valid data is stored in the database.

@@ -91,6 +91,18 @@ app.listen(port, () => {
 
 ```
 
+
+> [!NOTE]
+> **`app.use()` is broader than it looks**
+>
+> `app.use("/test", ...)` matches **every HTTP method** (GET, POST, DELETE...) **and every path that starts with `/test`**, so `/test/abc` and `/test/x/y` hit it too. That is right for middleware, but for an endpoint use the method-specific form:
+>
+> ```javascript
+> app.get("/test", (req, res) => res.send("Server started"));
+> ```
+>
+> Chapter S2 05 compares `app.use` and `app.all` in detail.
+
 ## Understanding the `-g` Flag in `npm install`
 
 ## What is `-g` in `npm install`?
@@ -107,11 +119,22 @@ The `-g` flag stands for "global" and is used with the `npm install` command to 
 - This makes the package accessible from the command line in any directory.
 - Global installation is typically used for packages that provide command-line tools (e.g., `npm`, `nodemon`, `eslint`).
 
+> [!TIP]
+> **Prefer local dev tools + `npx` over global installs**
+>
+> Global packages are not listed in `package.json`, so a teammate (or your server) won't get the same version. For project tools like `nodemon`, install them as a dev dependency and run them through npm scripts:
+>
+> ```bash
+> npm install --save-dev nodemon
+> npx nodemon app.js          # or add "dev": "nodemon app.js" to scripts
+> ```
+>
+> Also, Node 18.11+ has a built-in watch mode: `node --watch app.js`.
+
+
 ## Example Usage
 To install a package globally:
 ```bash
 npm install -g <package>
 npm install -g nodemon
 ```
-
-

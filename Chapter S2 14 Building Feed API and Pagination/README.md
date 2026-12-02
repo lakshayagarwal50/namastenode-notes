@@ -44,6 +44,17 @@ Today's focus is on enhancing the **Get /user/feed** API by implementing paginat
   - `page`: Determines which page of users the client is requesting.
   - `limit`: Defines the maximum number of users to be returned.
 
+> [!NOTE]
+> **Validate `page` and `limit`**
+>
+> `parseInt("abc")` is `NaN` and `page=0` or `page=-3` gives a negative `skip`, which makes MongoDB throw an error. Clamp both:
+>
+> ```javascript
+> const page = Math.max(parseInt(req.query.page) || 1, 1);
+> const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 50);
+> ```
+
+
 - **Calculating the Skip Value**:
   - The formula for calculating skipped records:
     ```
@@ -62,6 +73,12 @@ Today's focus is on enhancing the **Get /user/feed** API by implementing paginat
 ### 1. **Set-Based Filtering for Efficient Querying**
 - Using a **Set** prevents duplicates and ensures only valid user IDs are excluded from the query.
 - This helps in maintaining fast query performance.
+
+> [!NOTE]
+> **Clarification: the `Set` removes duplicates, it doesn't speed up the query**
+>
+> The `Set` is useful: one user can appear in many requests, and the `Set` keeps each ID once, so the `$nin` list is shorter. But that's all it does; it runs in Node, not in MongoDB. Query speed comes from **indexes** (`_id` is always indexed) and from keeping the `$nin` list reasonable. For very active users with thousands of requests, `$nin` with a huge list gets slow, and an aggregation pipeline is a better fit.
+
 
 ### 2. **MongoDB Query Optimization**
 - **$nin**: Excludes all users in the filter list.
@@ -110,6 +127,37 @@ Today's focus is on enhancing the **Get /user/feed** API by implementing paginat
 });
 module.exports = userRouter;
 
+```
+
+
+> [!WARNING]
+> **Pagination without `.sort()` is not reliable**
+>
+> MongoDB doesn't guarantee result order without a sort, so page 2 can repeat users from page 1 or skip some, especially as data changes. Always sort on something unique before `skip`/`limit`:
+>
+> ```javascript
+> const users = await User.find({ _id: { $nin: [...hideUsersFromFeed, loggedInUser._id] } })
+>   .select(USER_SAFE_DATA)
+>   .sort({ _id: 1 })
+>   .skip(skip)
+>   .limit(limit);
+> ```
+>
+> (Adding the logged-in user to the `$nin` list also replaces the separate `$ne` condition.) Inside `forEach((req) => ...)` the variable `req` also **shadows** Express's `req`; name it `row` to avoid confusion.
+>
+> For very deep pages, `skip(100000)` still makes MongoDB walk past 100,000 documents. Large apps use **cursor pagination** instead: "give me 10 users with `_id` greater than the last one I saw".
+
+### How the feed is built
+
+```mermaid
+flowchart TD
+    A["GET /user/feed?page=2&limit=10"] --> B["userAuth: req.user"]
+    B --> C["Find all ConnectionRequests<br/>where I am sender OR receiver"]
+    C --> D["Collect fromUserId + toUserId<br/>into a Set (no duplicates)"]
+    D --> E["Add my own _id to the Set"]
+    E --> F["User.find({ _id: { $nin: Set } })<br/>.sort({ _id: 1 })"]
+    F --> G["skip = (2 - 1) * 10 = 10<br/>limit = 10"]
+    G --> H(["Users 11 to 20<br/>I haven't interacted with"])
 ```
 
 ## Benefits of This Approach

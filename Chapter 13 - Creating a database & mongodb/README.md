@@ -35,11 +35,23 @@ This guide walks you through the steps to create a MongoDB Atlas cluster, set up
 1. Navigate to the **Network Access** tab.
 2. Click **Add IP Address**.
 3. Select **Allow access from anywhere** if you want to access your database from any IP address, or add your specific IP address.
+
+> [!CAUTION]
+> **"Allow access from anywhere" (`0.0.0.0/0`) is for learning only**
+>
+> It means anyone on the internet who has (or guesses) your username and password can reach your database. For real projects, allow only your own IP and your server's IP, and use a long random password.
+
 4. Click **Confirm**.
 
 ## 4. Getting the Connection String
 
 ### Step 5: Retrieve the Connection String
+
+> [!NOTE]
+> **Atlas screens change often**
+>
+> MongoDB renames buttons regularly ("Clusters" is now "Database" / "Clusters" in the left menu, "Connect your application" is now "Drivers", the free tier is now just called **M0 / Free**). The steps are the same; look for the closest matching label.
+
 1. Go to the **Clusters** tab on the left side.
 2. Click on **Connect** next to your cluster.
 3. Choose **Connect your application**.
@@ -112,8 +124,8 @@ This document covers how to connect to a MongoDB server and perform CRUD (Create
 
 ## 1. Connecting to the Database Server 
 To connect to a MongoDB, first install the MongoDB Node.js driver:
- ```bash 
- npm install mongodb
+```bash
+npm install mongodb
 ```
 
 Database Connection
@@ -192,6 +204,66 @@ console.log("Updated document ", updateData)
 //delete
 const deletedata = await collection.deleteOne({ _id: new ObjectId('670668562c6bd11e25050c13') })
 console.log("deleted data=>", deletedata)
+```
+
+
+> [!CAUTION]
+> **These snippets won't run as written**
+>
+> 1. `ObjectId` is used but never imported, which gives `ReferenceError: ObjectId is not defined`. Import it: `const { MongoClient, ObjectId } = require('mongodb');`
+> 2. Each snippet uses `await` at the top level of a CommonJS file, which is a `SyntaxError`. They must go **inside** the `async function main()` from section 1.
+> 3. For one document, `insertOne(data)` is the clearer choice than `insertMany([data])`.
+>
+> A complete, runnable version:
+
+```javascript
+const { MongoClient, ObjectId } = require("mongodb");
+
+const client = new MongoClient("mongodb://localhost:27017");
+
+async function main() {
+  await client.connect();
+  const collection = client.db("Namaste-Nodejs").collection("User");
+
+  // Create
+  const { insertedId } = await collection.insertOne({
+    firstname: "Akshad",
+    lastname: "Jaiswal",
+    city: "Pune",
+  });
+
+  // Read
+  console.log(await collection.find({}).toArray());
+
+  // Update
+  await collection.updateOne(
+    { _id: new ObjectId(insertedId) },
+    { $set: { firstname: "Mint" } }
+  );
+
+  // Delete
+  await collection.deleteOne({ _id: insertedId });
+}
+
+main()
+  .catch(console.error)
+  .finally(() => client.close());
+```
+
+### Where each piece runs
+
+```mermaid
+sequenceDiagram
+    participant App as Your Node.js script
+    participant Drv as mongodb driver
+    participant DB as MongoDB server / Atlas
+    App->>Drv: client.connect()
+    Drv->>DB: TCP + TLS + authenticate
+    App->>Drv: collection.insertOne(doc)
+    Drv->>DB: insert command (BSON)
+    DB-->>Drv: { acknowledged, insertedId }
+    Drv-->>App: Promise resolves
+    App->>Drv: client.close()
 ```
 
 ## 3. Summary of CRUD Operations
