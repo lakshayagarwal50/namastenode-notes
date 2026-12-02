@@ -233,7 +233,7 @@ Markdown supports GitHub-style callout syntax inside `MarkdownRenderer`:
 
 `ContinueReading` (`components/continue-reading.tsx`) is a `'use client'` component rendered in the sidebar. It reads both localStorage keys and shows a "Continue reading" link to `nn_last_visited` and/or a "Bookmarked" link to `nn_bookmark`.
 
-localStorage key names for this app: `nn_last_visited`, `nn_bookmark`, `nn_completed`, `nn_theme`, `nn_preset`.
+localStorage key names for this app: `nn_last_visited`, `nn_bookmark`, `nn_completed`, `nn_theme`, `nn_preset`, `nn_sidebar`.
 
 ## Dark mode — how it works
 
@@ -255,6 +255,24 @@ Rules for components:
 ## Flow diagrams (Mermaid) — how they work
 
 Chapter notes can contain ` ```mermaid ` code blocks (GitHub renders these natively too). `highlightCodeBlocks()` in `markdown-renderer.tsx` turns each one into `<div data-mermaid="...URI-encoded source...">` instead of a Shiki block, and the `div` renderer passes it to `MermaidDiagram` (`components/mermaid-diagram.tsx`, client component). It lazy-loads `mermaid`, themes it from the current CSS variables, and re-renders when `class` or `data-preset` on `<html>` changes. Edges animate (CSS in `globals.css`, `.mermaid-diagram.is-playing`) and each diagram has a Pause/Play button; animation is off under `prefers-reduced-motion`.
+
+Each diagram should be followed directly by a walkthrough in this exact form (GitHub shows it as a collapsible section; the renderer removes it from the page and shows it in the diagram's full-screen viewer, one numbered item per step):
+
+```
+<details>
+<summary><b>Walkthrough:</b> Short title of the diagram</summary>
+
+1. **Step name.** Explanation...
+2. ...
+
+</details>
+```
+
+For sequence diagrams, refer to the numbered arrows ("Arrows 1–2: ..."), since `showSequenceNumbers` is on. Clicking a diagram opens `DiagramViewer` (inside `mermaid-diagram.tsx`): zoom buttons/`+`/`-`, step navigation with Prev/Next/arrow keys, `Esc` to close. The SVG is sized in pixels so text stays readable (fit to screen, but at least ~1.5x natural size when the width allows).
+
+## Collapsible sidebar — how it works
+
+`html.sidebar-collapsed` (set before paint from `localStorage.nn_sidebar === 'collapsed'` by the script in `app/layout.tsx`) shrinks the desktop sidebar to a 52px rail (`.sidebar-rail`), widens `.chapter-container` to `max-w-[84rem]`, and bumps `.chapter-article` text to 17px (excluding Mermaid labels). `SidebarClient` toggles the class and the `[` key shortcut. CSS lives in `app/globals.css`.
 
 Gotchas when writing diagrams in chapter notes:
 - Code fences must start at column 0 (` ```lang `, not ` ```lang` indented). The renderer's fence regex is line-anchored, and one indented fence misaligns every block after it and swallows diagrams.
