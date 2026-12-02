@@ -8,12 +8,13 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        background: '#FFFFFF',
-        foreground: '#000000',
-        muted: '#F5F5F5',
-        'muted-foreground': '#525252',
-        border: '#000000',
-        'border-light': '#E5E5E5',
+        background: 'rgb(var(--c-background) / <alpha-value>)',
+        foreground: 'rgb(var(--c-foreground) / <alpha-value>)',
+        muted: 'rgb(var(--c-muted) / <alpha-value>)',
+        'muted-foreground': 'rgb(var(--c-muted-foreground) / <alpha-value>)',
+        border: 'rgb(var(--c-border) / <alpha-value>)',
+        'border-light': 'rgb(var(--c-border-light) / <alpha-value>)',
+        code: 'rgb(var(--c-code) / <alpha-value>)',
         accent: '#3C873A',
       },
       fontFamily: {

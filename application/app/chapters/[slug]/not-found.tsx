@@ -15,7 +15,7 @@ export default function NotFound() {
       </p>
       <Link
         href="/"
-        className="inline-block border border-foreground px-6 py-3 font-mono text-sm tracking-wide hover:bg-foreground hover:text-background transition-colors duration-100"
+        className="inline-block border border-border px-6 py-3 font-mono text-sm tracking-wide hover:bg-foreground hover:text-background transition-colors duration-100"
       >
         Back to all chapters
       </Link>

@@ -100,7 +100,7 @@ export async function MarkdownRenderer({ content, chapterSlug }: MarkdownRendere
       </h1>
     ),
     h2: ({ children, id, ...props }) => (
-      <h2 id={id} className="group font-heading text-2xl md:text-3xl font-bold tracking-tight mt-10 mb-4 pb-2 border-b-2 border-foreground dark:border-[#2A2A2A] flex items-baseline gap-1" {...props}>
+      <h2 id={id} className="group font-heading text-2xl md:text-3xl font-bold tracking-tight mt-10 mb-4 pb-2 border-b-2 border-border dark:border-border-light flex items-baseline gap-1" {...props}>
         {children}
         {id && <HeadingAnchor id={id} />}
       </h2>
@@ -141,7 +141,7 @@ export async function MarkdownRenderer({ content, chapterSlug }: MarkdownRendere
         return (
           <div className="relative mb-6">
             <CopyButton text={rawText} />
-            <div className="overflow-x-auto bg-[#fafafa] dark:bg-[#1e1e1e] border border-border-light dark:border-[#2A2A2A] border-l-[3px] border-l-accent px-5 pb-5 pt-10 shiki-wrapper">
+            <div className="overflow-x-auto bg-code border border-border-light border-l-[3px] border-l-accent px-5 pb-5 pt-10 shiki-wrapper">
               {children}
             </div>
           </div>
@@ -159,7 +159,7 @@ export async function MarkdownRenderer({ content, chapterSlug }: MarkdownRendere
       return (
         <div className="relative mb-6">
           <CopyButton text={rawText} />
-          <pre className="overflow-x-auto bg-[#fafafa] dark:bg-[#1e1e1e] border border-border-light dark:border-[#2A2A2A] border-l-[3px] border-l-accent p-5 font-mono text-sm leading-7 pt-10">
+          <pre className="overflow-x-auto bg-code border border-border-light border-l-[3px] border-l-accent p-5 font-mono text-sm leading-7 pt-10">
             {children}
           </pre>
         </div>
@@ -182,21 +182,21 @@ export async function MarkdownRenderer({ content, chapterSlug }: MarkdownRendere
     },
     table: ({ children }) => (
       <div className="overflow-x-auto mb-6">
-        <table className="w-full border-collapse border-2 border-foreground dark:border-[#2A2A2A] font-body text-sm">
+        <table className="w-full border-collapse border-2 border-border dark:border-border-light font-body text-sm">
           {children}
         </table>
       </div>
     ),
     thead: ({ children }) => (
-      <thead className="bg-foreground dark:bg-[#FAFAFA] text-background dark:text-[#0A0A0A]">{children}</thead>
+      <thead className="bg-foreground text-background">{children}</thead>
     ),
     th: ({ children }) => (
-      <th className="border border-foreground dark:border-[#2A2A2A] p-3 text-left font-heading font-bold">
+      <th className="border border-border dark:border-border-light p-3 text-left font-heading font-bold">
         {children}
       </th>
     ),
     td: ({ children }) => (
-      <td className="border border-foreground dark:border-[#2A2A2A] p-3">{children}</td>
+      <td className="border border-border dark:border-border-light p-3">{children}</td>
     ),
     img: ({ src, alt }) => {
       if (!src || typeof src !== 'string') return null
@@ -217,7 +217,7 @@ export async function MarkdownRenderer({ content, chapterSlug }: MarkdownRendere
           <img
             src={imageSrc}
             alt={alt || ''}
-            className="max-w-full border-2 border-foreground"
+            className="max-w-full border-2 border-border"
           />
         </span>
       )
@@ -250,7 +250,7 @@ export async function MarkdownRenderer({ content, chapterSlug }: MarkdownRendere
         )
       }
       return (
-        <blockquote className="border-l-4 border-foreground dark:border-[#2A2A2A] pl-6 my-6 font-body italic text-muted-foreground dark:text-[#A3A3A3]">
+        <blockquote className="border-l-4 border-border dark:border-border-light pl-6 my-6 font-body italic text-muted-foreground">
           {children}
         </blockquote>
       )

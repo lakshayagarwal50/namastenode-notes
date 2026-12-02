@@ -1,6 +1,7 @@
 import { Github, Star } from 'lucide-react'
 import { SearchTrigger } from './search-trigger'
 import { ThemeToggle } from './theme-toggle'
+import { PresetPicker } from './preset-picker'
 import { ShortcutsTrigger } from './shortcuts-trigger'
 
 interface HeaderProps {
@@ -9,11 +10,11 @@ interface HeaderProps {
 
 export function Header({ stars }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-40 bg-background dark:bg-[#0A0A0A] border-b border-border-light dark:border-[#2A2A2A]">
+    <header className="sticky top-0 z-40 bg-background border-b border-border-light">
       <div className="flex items-center justify-between pl-14 pr-6 md:px-12 py-3">
 
         {/* Left: attribution */}
-        <p className="hidden sm:block font-mono text-[10px] tracking-widest text-muted-foreground dark:text-[#A3A3A3]">
+        <p className="hidden sm:block font-mono text-[10px] tracking-widest text-muted-foreground">
           Based on Namaste Node.js by Akshay Saini.{' '}
           Docs by{' '}
           <a
@@ -36,7 +37,8 @@ export function Header({ stars }: HeaderProps) {
           {/* Keyboard shortcuts */}
           <ShortcutsTrigger />
 
-          {/* Theme toggle */}
+          {/* Color preset + light/dark toggle */}
+          <PresetPicker />
           <ThemeToggle />
 
           {/* JavaScript CTA */}
@@ -44,7 +46,7 @@ export function Header({ stars }: HeaderProps) {
             href="https://namaste-javascript.vercel.app/"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono tracking-wide border border-foreground dark:border-[#FAFAFA] hover:bg-foreground hover:text-background dark:hover:bg-[#FAFAFA] dark:hover:text-[#0A0A0A] transition-colors duration-100"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono tracking-wide border border-border hover:bg-foreground hover:text-background transition-colors duration-100"
           >
             <span className="hidden sm:inline">Learn </span>JavaScript →
           </a>
@@ -54,7 +56,7 @@ export function Header({ stars }: HeaderProps) {
             href="https://github.com/akshadjaiswal/Namaste-Nodejs"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-mono tracking-wide border border-foreground dark:border-[#FAFAFA] hover:bg-foreground hover:text-background dark:hover:bg-[#FAFAFA] dark:hover:text-[#0A0A0A] transition-colors duration-100"
+            className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-mono tracking-wide border border-border hover:bg-foreground hover:text-background transition-colors duration-100"
             aria-label="View on GitHub"
           >
             <Github size={14} strokeWidth={1.5} />
@@ -72,8 +74,8 @@ export function Header({ stars }: HeaderProps) {
       </div>
 
       {/* Mobile attribution row */}
-      <div className="sm:hidden pl-14 pr-4 pb-2 border-t border-border-light dark:border-[#2A2A2A]">
-        <p className="font-mono text-[10px] tracking-widest text-muted-foreground dark:text-[#A3A3A3]">
+      <div className="sm:hidden pl-14 pr-4 pb-2 border-t border-border-light">
+        <p className="font-mono text-[10px] tracking-widest text-muted-foreground">
           Based on Namaste Node.js by Akshay Saini.{' '}
           Docs by{' '}
           <a

@@ -17,7 +17,7 @@ export default function Home() {
           <br />
           NODE.JS
         </h1>
-        <div className="h-2 bg-foreground dark:bg-[#FAFAFA] mt-8 mb-6" />
+        <div className="h-2 bg-foreground mt-8 mb-6" />
         <p className="font-body text-lg md:text-xl leading-relaxed max-w-2xl">
           34 chapters across 3 seasons. From the fundamentals of the V8 engine
           and event loop to building and deploying a full-stack application.
@@ -31,7 +31,7 @@ export default function Home() {
             <span className="font-mono text-xs tracking-widest uppercase text-accent">
               Season {String(season.number).padStart(2, '0')}
             </span>
-            <span className="font-mono text-xs text-muted-foreground dark:text-[#A3A3A3]">
+            <span className="font-mono text-xs text-muted-foreground">
               {season.chapters.length} chapters
             </span>
           </div>
@@ -40,26 +40,26 @@ export default function Home() {
             {season.number === 2 && 'Building DevTinder'}
             {season.number === 3 && 'Deployment'}
           </h2>
-          <p className="font-body text-muted-foreground dark:text-[#A3A3A3] mb-6">
+          <p className="font-body text-muted-foreground mb-6">
             {season.description}
           </p>
-          <div className="h-1 bg-foreground dark:bg-[#FAFAFA] mb-6" />
+          <div className="h-1 bg-foreground mb-6" />
 
           <div className="grid grid-cols-1 md:grid-cols-2">
             {season.chapters.map((ch) => (
               <Link
                 key={ch.slug}
                 href={`/chapters/${ch.slug}`}
-                className="relative group block border border-foreground dark:border-[#2A2A2A] p-5 -mt-px -ml-px hover:bg-foreground hover:text-background dark:hover:bg-[#FAFAFA] dark:hover:text-[#0A0A0A] transition-colors duration-100"
+                className="relative group block border border-border dark:border-border-light p-5 -mt-px -ml-px hover:bg-foreground hover:text-background transition-colors duration-100"
               >
                 <ChapterCompletionBadge slug={ch.slug} />
-                <span className="font-mono text-[10px] tracking-widest uppercase text-muted-foreground dark:text-[#A3A3A3] group-hover:text-background/60 dark:group-hover:text-[#0A0A0A]/60">
+                <span className="font-mono text-[10px] tracking-widest uppercase text-muted-foreground group-hover:text-background/60 dark:group-hover:text-background/60">
                   {ch.number}
                 </span>
                 <h3 className="font-heading text-base font-semibold mt-1 leading-snug">
                   {ch.title}
                 </h3>
-                <span className="block font-mono text-5xl font-black leading-none mt-3 text-foreground/5 dark:text-[#FAFAFA]/5 group-hover:text-background/10 dark:group-hover:text-[#0A0A0A]/10 select-none" aria-hidden="true">
+                <span className="block font-mono text-5xl font-black leading-none mt-3 text-foreground/5 dark:text-foreground/5 group-hover:text-background/10 dark:group-hover:text-background/10 select-none" aria-hidden="true">
                   {ch.number}
                 </span>
               </Link>

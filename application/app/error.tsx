@@ -20,7 +20,7 @@ export default function Error({
       </p>
       <button
         onClick={reset}
-        className="inline-block border border-foreground px-6 py-3 font-mono text-sm tracking-wide hover:bg-foreground hover:text-background transition-colors duration-100 cursor-pointer"
+        className="inline-block border border-border px-6 py-3 font-mono text-sm tracking-wide hover:bg-foreground hover:text-background transition-colors duration-100 cursor-pointer"
       >
         Try again
       </button>

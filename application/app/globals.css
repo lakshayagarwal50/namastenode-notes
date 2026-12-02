@@ -3,28 +3,79 @@
 @tailwind utilities;
 
 @layer base {
-  * {
-    border-color: theme('colors.border-light');
+  /* Theme presets: colors are "R G B" channels so Tailwind opacity modifiers work.
+     Pick a preset with data-preset on <html>; .dark switches its dark variant. */
+  :root,
+  html[data-preset='classic'] {
+    --c-background: 252 252 251;
+    --c-foreground: 23 23 23;
+    --c-muted: 245 245 245;
+    --c-muted-foreground: 82 82 82;
+    --c-border: 23 23 23;
+    --c-border-light: 229 229 229;
+    --c-code: 250 250 250;
+  }
+  html.dark,
+  html.dark[data-preset='classic'] {
+    --c-background: 18 18 18;
+    --c-foreground: 229 229 229;
+    --c-muted: 26 26 26;
+    --c-muted-foreground: 163 163 163;
+    --c-border: 229 229 229;
+    --c-border-light: 48 48 48;
+    --c-code: 30 30 30;
   }
 
-  html.dark * {
-    border-color: #2A2A2A;
+  /* Paper: warm sepia, low glare */
+  html[data-preset='paper'] {
+    --c-background: 245 239 227;
+    --c-foreground: 58 51 43;
+    --c-muted: 237 229 213;
+    --c-muted-foreground: 110 100 87;
+    --c-border: 168 155 135;
+    --c-border-light: 223 213 195;
+    --c-code: 239 232 218;
+  }
+  html.dark[data-preset='paper'] {
+    --c-background: 30 27 23;
+    --c-foreground: 220 211 196;
+    --c-muted: 40 36 32;
+    --c-muted-foreground: 161 150 138;
+    --c-border: 107 97 86;
+    --c-border-light: 57 52 45;
+    --c-code: 37 34 29;
+  }
+
+  /* Dim: cool slate, lowest contrast */
+  html[data-preset='dim'] {
+    --c-background: 238 240 243;
+    --c-foreground: 46 52 64;
+    --c-muted: 227 230 235;
+    --c-muted-foreground: 94 102 117;
+    --c-border: 154 162 175;
+    --c-border-light: 213 217 224;
+    --c-code: 230 233 238;
+  }
+  html.dark[data-preset='dim'] {
+    --c-background: 30 34 42;
+    --c-foreground: 200 206 216;
+    --c-muted: 38 43 52;
+    --c-muted-foreground: 140 149 163;
+    --c-border: 90 99 114;
+    --c-border-light: 52 58 69;
+    --c-code: 35 40 49;
+  }
+
+  * {
+    border-color: rgb(var(--c-border-light));
   }
 
   body {
     @apply bg-background text-foreground font-body antialiased;
   }
 
-  html.dark body {
-    @apply bg-[#0A0A0A] text-[#FAFAFA];
-  }
-
   ::selection {
     @apply bg-foreground text-background;
-  }
-
-  html.dark ::selection {
-    @apply bg-[#FAFAFA] text-[#0A0A0A];
   }
 
   *:focus-visible {
@@ -77,11 +128,7 @@
   /* Shiki syntax highlighting — preserve design system */
   .shiki {
     @apply mb-0 overflow-x-auto text-sm leading-7;
-    background-color: #fafafa !important;
-  }
-
-  html.dark .shiki {
-    background-color: #1e1e1e !important;
+    background-color: rgb(var(--c-code)) !important;
   }
 
   .shiki code {
@@ -104,7 +151,7 @@
     color: inherit !important;
   }
 
-  /* Dark mode: thead is #FAFAFA, so use a dark-tinted border instead */
+  /* Dark mode: thead is light (inverted), so use a dark-tinted border instead */
   html.dark thead code {
     border-color: rgba(0, 0, 0, 0.3) !important;
   }

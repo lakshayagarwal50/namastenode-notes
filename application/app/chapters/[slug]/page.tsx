@@ -62,14 +62,14 @@ export default async function ChapterPage({
           <span className="font-mono text-xs tracking-widest uppercase text-accent">
             {chapter.seasonLabel} · Chapter {chapter.number}
           </span>
-          <span className="font-mono text-[10px] tracking-widest text-muted-foreground dark:text-[#A3A3A3]">
+          <span className="font-mono text-[10px] tracking-widest text-muted-foreground">
             {chapter.readTime} min read
           </span>
         </div>
         <h1 className="font-heading text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tight leading-tight">
           {chapter.title}
         </h1>
-        <div className="h-2 bg-foreground dark:bg-[#FAFAFA] mt-8" />
+        <div className="h-2 bg-foreground mt-8" />
         <div className="mt-4 flex items-center gap-3 flex-wrap">
           <BookmarkButton slug={chapter.slug} />
           <CompleteButton slug={chapter.slug} seasonLabel={chapter.seasonLabel} allSlugsInSeason={allSlugsInSeason} />
@@ -89,7 +89,7 @@ export default async function ChapterPage({
         )}
       </div>
 
-      <div className="h-1 bg-foreground dark:bg-[#FAFAFA] mt-16 mb-8" />
+      <div className="h-1 bg-foreground mt-16 mb-8" />
       <ChapterNav prev={prev} next={next} />
     </div>
     </>

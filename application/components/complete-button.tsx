@@ -41,8 +41,8 @@ export function CompleteButton({ slug, seasonLabel, allSlugsInSeason }: Complete
         title={done ? 'Mark as incomplete' : 'Mark chapter as complete'}
         className={`flex items-center gap-1.5 font-mono text-[10px] tracking-widest uppercase border px-3 py-1.5 transition-colors duration-100 ${
           done
-            ? 'bg-foreground dark:bg-[#FAFAFA] text-background dark:text-[#0A0A0A] border-foreground dark:border-[#FAFAFA]'
-            : 'border-foreground dark:border-[#FAFAFA] hover:bg-foreground hover:text-background dark:hover:bg-[#FAFAFA] dark:hover:text-[#0A0A0A]'
+            ? 'bg-foreground text-background border-border'
+            : 'border-border hover:bg-foreground hover:text-background'
         }`}
       >
         {done
@@ -53,7 +53,7 @@ export function CompleteButton({ slug, seasonLabel, allSlugsInSeason }: Complete
       </button>
 
       {celebrateMsg && (
-        <div className="fixed bottom-20 right-6 z-50 flex items-center gap-2 bg-foreground dark:bg-[#FAFAFA] text-background dark:text-[#0A0A0A] px-4 py-3 font-mono text-xs tracking-widest uppercase no-print animate-in">
+        <div className="fixed bottom-20 right-6 z-50 flex items-center gap-2 bg-foreground text-background px-4 py-3 font-mono text-xs tracking-widest uppercase no-print animate-in">
           <PartyPopper size={14} strokeWidth={1.5} />
           {celebrateMsg}
         </div>
