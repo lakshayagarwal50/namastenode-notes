@@ -1,108 +1,55 @@
-# DevTinder Project Development (LLD HLD)
+# Chapter S2 02: Features, HLD, LLD and Planning
 
-## Development Approach
-The DevTinder app is being built by following a structured development cycle similar to how projects are managed in a company. The process includes gathering requirements, high-level design (HLD), and low-level design (LLD).
-
-### 1. Requirements Gathering
-- **Understanding the Project**:
-  - **Project Name**: DevTinder
-  - **Concept**: A platform similar to Tinder, but specifically designed for developers to connect and collaborate.
-
-- **Features**:
-  1. **User Account Management**:
-     - Create an account.
-     - Signup and login functionality.
-     - Update user profile.
-  2. **Developer Exploration**:
-     - Feed page to explore developer profiles.
-     - Ability to send connection requests.
-  3. **Connections Management**:
-     - View matches (mutual connections).
-     - List of sent and received requests.
-     - Update profile information.
-  4. **Additional Features**:
-     - More features to be added according to development needs.
-
-### 2. High-Level Design (HLD)
-- **Tech Planning**:
-  - **Architecture**: The app will follow a microservices architecture with separate services for the frontend and backend.
+Good engineers don't open the code editor first. They decide **what** to build and **how**, so the code is easy to write. In this chapter you'll plan DevTinder like a real team: requirements, high-level design, database design and the complete list of APIs.
 
 > [!NOTE]
-> **Clarification: a separate frontend and backend is not "microservices"**
+> **In this chapter you'll learn**
+> - how to turn an idea into a feature list (requirements)
+> - what **HLD** and **LLD** are, and what goes in each
+> - how to design DevTinder's database collections
+> - what **REST** is, and the rules for designing REST APIs
+> - `PUT` vs `PATCH`, **idempotency** and **stateless** APIs
+> - the full list of DevTinder APIs you'll build in Season 2
 >
-> Splitting a React app from a Node API is a **client–server** (or two-tier) setup. The DevTinder **backend itself is a monolith**: one Express app, one deployable, one database, which is the right choice at this size. It would only be "microservices" if the backend were split into independently deployed services (for example an *auth service* and a *connections service*, each with its own data).
+> **Before you start:** read [Chapter S2 01: Microservices vs Monolith - How to build a project](../Chapter%20S2%2001%20Microservices%20vs%20Monolith%20-%20How%20to%20build%20a%20project/README.md) (the SDLC).
 
-  - **Tech Stack**:
-    - **Frontend**: React.js
-    - **Backend**: Node.js
-    - **Database**: MongoDB
+---
 
-- **Development Team Roles**:
-  - Once the features and tech planning are finalized, the software development team comes into the picture, including SDE1, SDE2, and backend teams.
+## Step 1: Requirements: what are we building?
 
-- **Note**:
-  - Proper planning is essential, as it makes the development process smoother and coding easier.
+**DevTinder** is like Tinder, but for developers: you browse other developers' profiles and **connect** with the ones you'd like to collaborate with.
 
-### 3. Low-Level Design (LLD)
-- **Database Design**:
-  - **Collections**:
-    1. **User**:
-       - Fields: `firstname`, `lastname`, `email`, `password`, `age`, `gender`, etc.
-    2. **ConnectionRequest Collection**:
-       - Fields: `fromUserId` (sender's user ID), `toUserId` (receiver's user ID), `status` (e.g., pending, accepted, rejected, ignored).
+### Features (functional requirements)
 
+1. **Accounts:** sign up, log in, log out.
+2. **Profile:** view and edit your profile (name, age, gender, photo, about, skills), change password.
+3. **Feed:** see developer profiles one at a time, excluding people you've already interacted with.
+4. **Connection requests:** on a profile, choose **Interested** (send a request) or **Ignore** (skip them).
+5. **Review requests:** see requests sent to you; **accept** or **reject** them.
+6. **Connections:** see everyone you're connected with (requests that were accepted).
 
-### API Design
-#### What are REST APIs?
-- **REST (Representational State Transfer)** is an architectural style for designing networked applications. It relies on a stateless, client-server communication protocol, most commonly HTTP.
-- **REST APIs** are web services that allow for interaction between a client and a server using standard HTTP methods. They enable the creation, retrieval, updating, and deletion of resources through well-defined endpoints.
+### Non-functional requirements
 
-#### How REST APIs Work
-1. **Client Request**:
-   - The client sends a request to the server via HTTP methods such as GET, POST, PUT, PATCH, or DELETE.
-   - Each HTTP method corresponds to a specific operation:
-     - **GET**: Retrieve data from the server.
-     - **POST**: Create new data on the server.
-     - **PUT**: Update existing data (entirely replace the resource).
-     - **PATCH**: Partially update existing data.
-     - **DELETE**: Remove data from the server.
+- Passwords must be stored securely (hashed: [Chapter S2 09: Encrypting Passwords](../Chapter%20S2%2009%20-%20Encrypting%20Passwords/README.md)).
+- Only logged-in users can use the app (authentication: [Chapter S2 10: Authentication, JWT & Cookies](../Chapter%20S2%2010%20Authentication%2C%20JWT%20%26%20Cookies/README.md)).
+- The feed must stay fast with many users (pagination: [Chapter S2 14: Building Feed API and Pagination](../Chapter%20S2%2014%20Building%20Feed%20API%20and%20Pagination/README.md)).
 
-2. **Server Response**:
-   - The server processes the request and returns a response.
-   - The response usually includes a status code (e.g., 200 for success, 404 for not found) and, if applicable, data in JSON or XML format.
+---
 
-3. **Stateless Communication**:
-   - Each request from the client to the server must contain all the information needed to understand and process the request.
-   - The server does not store any state about the client session between requests.
+## Step 2: High-Level Design (HLD)
 
-#### Difference Between PUT and PATCH
-- **PUT**: Updates the entire resource with new data. If any fields are missing, they may be reset or removed.
-- **PATCH**: Only updates specific fields of the resource, leaving the other fields unchanged.
+The **HLD** is the big picture: which parts the system has, which technologies they use, and how they talk to each other. A non-engineer should be able to follow it.
 
-> [!TIP]
-> **Two more useful REST facts**
->
-> - **Idempotency:** `GET`, `PUT` and `DELETE` are *idempotent* (sending the same request twice has the same effect as once). `POST` is not (two POSTs create two records). `PATCH` *can* be either.
-> - **PUT can also create:** `PUT /users/42` with a full body may create user 42 if it doesn't exist. `POST` is used when the **server** picks the new ID.
+### Tech stack: MERN
 
+- **M**ongoDB: database ([Chapter 12: Databases SQL and NoSQL](../Chapter%2012%20-%20Databases%20%20SQL%20and%20NoSQL/README.md), [Chapter 13: Creating a database & mongodb](../Chapter%2013%20-%20Creating%20a%20database%20%26%20mongodb/README.md))
+- **E**xpress: backend framework on Node.js ([Chapter S2 03: Creating our Express server](../Chapter%20S2%2003%20Creating%20our%20Express%20server/README.md))
+- **R**eact: frontend ([Chapter S2 15: DevTinder UI - Part 1](../Chapter%20S2%2015%20DevTinder%20UI%20-%20Part%201/README.md))
+- **N**ode.js: runs the backend
 
-### REST APIs Needed
-1. **User Management APIs**:
-   - `POST /signup`: Register a new user
-   - `POST /login`: Authenticate and login the user
-   - `POST /profile`: Create a user profile
-   - `GET /profile`: Retrieve user profile details
-   - `PATCH /profile`: Update user profile
-   - `DELETE /profile`: Delete user profile
+### Architecture
 
-2. **Connection Management APIs**:
-   - `POST /sendRequest`: Send a connection request (ignore/interested)
-   - `POST /reviewRequest`: Accept or reject a connection request
-   - `GET /request`: Retrieve the list of requests (sent and received)
-   - `GET /connections`: Get a list of established connections
-
-
-### High-level design
+Two separate applications: a **React frontend** in the browser and a **Node.js/Express backend** API. The frontend never touches the database; it calls the backend's APIs, and the backend talks to MongoDB. (As [Chapter S2 01: Microservices vs Monolith - How to build a project](../Chapter%20S2%2001%20Microservices%20vs%20Monolith%20-%20How%20to%20build%20a%20project/README.md) explained, this is a client–server split; the backend itself is a monolith.)
 
 ```mermaid
 flowchart LR
@@ -125,8 +72,206 @@ flowchart LR
 
 </details>
 
-## Next Steps
-1. Finalize the database schema and API design.
-2. Implement the backend services for the listed APIs.
-3. Develop the frontend to interact with these backend services.
-4. Test the application for feature completion and bug fixes.
+---
+
+## Step 3: Low-Level Design (LLD)
+
+The **LLD** zooms in: exact database schemas, API endpoints with their inputs and outputs, and the main logic. It's what developers follow while coding.
+
+### Database design
+
+DevTinder needs just **two collections**.
+
+**`users`**: one document per person:
+
+| Field | Type | Notes |
+|---|---|---|
+| `firstName` | String | required, 3–50 characters |
+| `lastName` | String | |
+| `emailId` | String | required, **unique**, lowercase |
+| `password` | String | required; stores a **hash**, never the real password |
+| `age` | Number | minimum 18 |
+| `gender` | String | one of `male`, `female`, `others` |
+| `photoUrl` | String | a valid URL, with a default image |
+| `about` | String | short bio, with a default |
+| `skills` | Array of Strings | e.g. `["Node.js", "React"]` |
+| `createdAt`, `updatedAt` | Date | added automatically |
+
+**`connectionrequests`**: one document per request between two users:
+
+| Field | Type | Notes |
+|---|---|---|
+| `fromUserId` | ObjectId → `users` | who sent it |
+| `toUserId` | ObjectId → `users` | who received it |
+| `status` | String | one of `ignored`, `interested`, `accepted`, `rejected` |
+| `createdAt`, `updatedAt` | Date | added automatically |
+
+Why a separate collection for requests instead of an array inside each user? A user could receive thousands of requests. Unbounded arrays make documents huge, and a request involves **two** users, so neither "owns" it. A separate collection with references to both users is cleaner. You'll build these schemas in [Chapter S2 06: Database, Schema, Models & Mongoose](../Chapter%20S2%2006%20Database%2C%20Schema%2C%20Models%20%26%20Mongoose/README.md) and [Chapter S2 12: Logical DB Query and Compound Indexes](../Chapter%20S2%2012%20Logical%20DB%20Query%20and%20Compound%20Indexes/README.md).
+
+The `status` field moves through a small set of states:
+
+- `interested` or `ignored`: set by the **sender** when swiping
+- `accepted` or `rejected`: set by the **receiver** when reviewing an `interested` request
+
+---
+
+## Step 4: API design with REST
+
+### What is a REST API?
+
+An **API** (Application Programming Interface) is a set of rules for how two programs talk to each other. A **web API** lets a client (the React app, Postman, a mobile app) talk to your server over HTTP.
+
+**REST** (REpresentational State Transfer) is the most common **style** for designing web APIs. Its main ideas:
+
+1. **Resources** are the things in your app (users, requests, connections), each identified by a **URL**: `/users/42`.
+2. **HTTP methods** say what to do with them (`GET` reads, `POST` creates...).
+3. **Stateless:** every request carries everything the server needs to handle it (including who you are, usually as a token). The server doesn't remember earlier requests. This makes servers easy to scale: any server can handle any request.
+4. **Representations:** data travels in a standard format, almost always **JSON**.
+5. **Status codes** tell the client what happened (`200` OK, `201` Created, `404` Not Found...; full list in [Chapter S2 05: Middlewares and Error Handlers](../Chapter%20S2%2005%20Middlewares%20and%20Error%20Handlers/README.md)).
+
+### HTTP methods
+
+| Method | Meaning | Example |
+|---|---|---|
+| `GET` | read data | `GET /profile/view` |
+| `POST` | create something / perform an action | `POST /signup` |
+| `PUT` | **replace** a resource completely | `PUT /users/42` with the full user |
+| `PATCH` | **partially update** a resource | `PATCH /profile/edit` with `{ "about": "..." }` |
+| `DELETE` | delete | `DELETE /users/42` |
+
+### `PUT` vs `PATCH`
+
+Imagine the stored profile `{ name: "Akshay", city: "Dehradun", age: 30 }`, and you send `{ age: 31 }`:
+
+- with **`PATCH`**, the result is `{ name: "Akshay", city: "Dehradun", age: 31 }`: only `age` changed.
+- with **`PUT`**, the body **is** the new resource: `{ age: 31 }`; `name` and `city` are gone.
+
+So `PUT` expects the **complete** resource; `PATCH` sends just the changes. DevTinder's profile edit is a `PATCH`.
+
+### Idempotency
+
+An operation is **idempotent** if doing it **many times has the same effect as doing it once**.
+
+- `GET`, `PUT` and `DELETE` are idempotent: deleting user 42 twice leaves user 42 deleted.
+- `POST` is **not**: sending `POST /signup` twice tries to create two accounts.
+- `PATCH` can go either way: `{ age: 31 }` is idempotent, but "add 1 to age" is not.
+
+This matters for **retries**: if a network error hides whether a request succeeded, a client can safely resend an idempotent request.
+
+### REST naming conventions
+
+- Use **nouns** for resources, not verbs: `/users`, not `/getUsers` (the method already says "get").
+- Use **plural** collection names: `/users`, `/users/42`.
+- Nest to show relationships: `/users/42/connections`.
+- Use **query strings** for filtering and pagination: `/user/feed?page=2&limit=10`.
+
+(DevTinder's routes, like `/request/send/:status/:toUserId`, follow the course's style rather than strict REST naming. That's common in real projects too; consistency matters more than purity.)
+
+---
+
+## Step 5: DevTinder's API list
+
+These are the APIs you'll build in Season 2, grouped by feature. Each group becomes an **Express router** ([Chapter S2 11: Diving into the APIs and Express router](../Chapter%20S2%2011%20Diving%20into%20the%20APIs%20and%20Express%20router/README.md)).
+
+**authRouter**
+
+| Method & path | What it does | Chapter |
+|---|---|---|
+| `POST /signup` | create an account | [Chapter S2 07: Diving into APIs](../Chapter%20S2%2007%20Diving%20into%20APIs/README.md), [Chapter S2 09: Encrypting Passwords](../Chapter%20S2%2009%20-%20Encrypting%20Passwords/README.md) |
+| `POST /login` | check email + password, set a JWT cookie | [Chapter S2 10: Authentication, JWT & Cookies](../Chapter%20S2%2010%20Authentication%2C%20JWT%20%26%20Cookies/README.md) |
+| `POST /logout` | clear the cookie | [Chapter S2 11: Diving into the APIs and Express router](../Chapter%20S2%2011%20Diving%20into%20the%20APIs%20and%20Express%20router/README.md) |
+
+**profileRouter**
+
+| Method & path | What it does |
+|---|---|
+| `GET /profile/view` | get the logged-in user's profile |
+| `PATCH /profile/edit` | update allowed profile fields |
+| `PATCH /profile/password` | change password |
+
+**requestRouter**
+
+| Method & path | What it does | Chapter |
+|---|---|---|
+| `POST /request/send/:status/:toUserId` | `status` = `interested` or `ignored` | [Chapter S2 12: Logical DB Query and Compound Indexes](../Chapter%20S2%2012%20Logical%20DB%20Query%20and%20Compound%20Indexes/README.md) |
+| `POST /request/review/:status/:requestId` | `status` = `accepted` or `rejected` | [Chapter S2 13: ref, Populate and Thought Process of writing API's](../Chapter%20S2%2013%20ref%2C%20Populate%20and%20Thought%20Process%20of%20writing%20API%27s/README.md) |
+
+**userRouter**
+
+| Method & path | What it does | Chapter |
+|---|---|---|
+| `GET /user/requests/received` | pending requests sent to me | [Chapter S2 13: ref, Populate and Thought Process of writing API's](../Chapter%20S2%2013%20ref%2C%20Populate%20and%20Thought%20Process%20of%20writing%20API%27s/README.md) |
+| `GET /user/connections` | everyone I'm connected with | [Chapter S2 13: ref, Populate and Thought Process of writing API's](../Chapter%20S2%2013%20ref%2C%20Populate%20and%20Thought%20Process%20of%20writing%20API%27s/README.md) |
+| `GET /user/feed` | profiles to show me, paginated | [Chapter S2 14: Building Feed API and Pagination](../Chapter%20S2%2014%20Building%20Feed%20API%20and%20Pagination/README.md) |
+
+`:status`, `:toUserId` and `:requestId` are **route parameters**: placeholders filled from the URL, which you'll read with `req.params` ([Chapter S2 04: Routing and Request handlers](../Chapter%20S2%2004%20Routing%20and%20Request%20handlers/README.md)).
+
+---
+
+## Key takeaways
+
+- Start with **requirements** (functional and non-functional) before code.
+- **HLD** = the big picture (architecture, tech stack); **LLD** = the details (schemas, endpoints, logic).
+- DevTinder uses **MERN** and two collections: **`users`** and **`connectionrequests`**.
+- **REST**: resources as URLs, HTTP methods as actions, **stateless** requests, JSON, status codes.
+- **PATCH** updates part of a resource; **PUT** replaces it completely.
+- **Idempotent** = repeating it has the same effect: GET, PUT, DELETE yes; POST no.
+
+---
+
+## Interview questions
+
+<details>
+<summary><b>Q1.</b> What is a REST API?</summary>
+
+A REST API is a web API designed in the **REST** architectural style: resources are identified by URLs, clients act on them with standard HTTP methods (GET, POST, PUT, PATCH, DELETE), requests are **stateless** (each carries all needed information), data is exchanged in a standard format (usually JSON), and responses use HTTP status codes.
+
+</details>
+
+<details>
+<summary><b>Q2.</b> What is the difference between PUT and PATCH?</summary>
+
+`PUT` **replaces** the whole resource with the request body; fields you leave out are removed. `PATCH` **partially updates** the resource, changing only the fields sent. `PUT` is idempotent; `PATCH` may or may not be, depending on the operation.
+
+</details>
+
+<details>
+<summary><b>Q3.</b> What does idempotent mean? Which HTTP methods are idempotent?</summary>
+
+An operation is idempotent if performing it several times has the same effect on the server as performing it once. `GET`, `HEAD`, `PUT`, `DELETE` and `OPTIONS` are idempotent; `POST` is not; `PATCH` is not guaranteed to be. Idempotency makes retries after network failures safe.
+
+</details>
+
+<details>
+<summary><b>Q4.</b> What does "stateless" mean in REST?</summary>
+
+The server keeps **no client session state between requests**. Each request must include everything needed to process it, including authentication (for example a JWT in a cookie or header). Stateless servers are easier to scale, since any server instance can handle any request.
+
+</details>
+
+<details>
+<summary><b>Q5.</b> What is the difference between HLD and LLD?</summary>
+
+**High-Level Design** describes the overall architecture: main components, how they interact, technology choices, data flow. **Low-Level Design** describes how each component is built: database schemas, API contracts, classes and functions, validation rules and edge cases.
+
+</details>
+
+<details>
+<summary><b>Q6.</b> How would you design the database for a Tinder-like app?</summary>
+
+A `users` collection for profiles, and a separate `connectionRequests` collection with `fromUserId`, `toUserId` (references to users) and a `status` restricted to a fixed set of values (`interested`, `ignored`, `accepted`, `rejected`), plus timestamps. Add a **compound index** on `fromUserId` + `toUserId` for fast duplicate checks ([Chapter S2 12: Logical DB Query and Compound Indexes](../Chapter%20S2%2012%20Logical%20DB%20Query%20and%20Compound%20Indexes/README.md)). Keeping requests separate avoids huge, ever-growing arrays inside user documents.
+
+</details>
+
+<details>
+<summary><b>Q7.</b> What are good REST URL naming practices?</summary>
+
+Use plural **nouns** for resources (`/users`, `/users/42`), not verbs; let the HTTP method express the action; nest for relationships (`/users/42/orders`); use query parameters for filtering, sorting and pagination (`?page=2&limit=10`); keep URLs lowercase and consistent; and version public APIs (`/api/v1/...`).
+
+</details>
+
+---
+
+## What's next
+
+The plan is ready. In [Chapter S2 03: Creating our Express server](../Chapter%20S2%2003%20Creating%20our%20Express%20server/README.md) you'll create the backend project: `npm init`, `package.json`, installing Express, and your first Express server.

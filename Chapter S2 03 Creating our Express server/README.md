@@ -1,140 +1,332 @@
-# DevTinder Project 
+# Chapter S2 03: Creating Our Express Server
 
-## Overview
-DevTinder is a MERN (MongoDB, Express, React, Node.js) application designed to help developers connect and collaborate. The project uses a microservices architecture, which divides the application into two main services:
-1. **Frontend**: Handles the user interface and client-side logic.
-2. **Backend**: Manages server-side logic, APIs, and interactions with the database.
-
-## DevTinder Backend
-
-### Repository Setup
-- Created a new repository for the backend service: [DevTinder Backend GitHub Repository](https://github.com/akshadjaiswal/devTinder-backend)
-- Initialized the repository using `npm init`, which generated a `package.json` file for managing project dependencies and configurations.
-
-### Learning Journey
-
-#### 1. What is Express Framework?
-- **Express** is a minimal, flexible, and robust web application framework for Node.js that simplifies server-side development.
-- Explored the official website to understand its purpose and features: [Express.js Official Website](https://expressjs.com)
-
-#### 2. Installing Express
-- Installed Express in the project using npm:
-  ```bash
-  npm install express
-  ```
-- This added the Express framework to the package.json file under dependencies and created the node_modules folder to store the installed packages.
-
-##  3. Understanding Key Files and Folders in a Node.js Project
-
-When working on a Node.js project, several important files and folders are created to manage dependencies, configurations, and project structure. Here’s a breakdown of these key components:
-
-## 1. `node_modules`
-- **Description**:
-  - The `node_modules` folder contains all the installed npm packages and their dependencies.
-  - It is automatically generated when packages are installed using npm.
-- **Purpose**:
-  - Stores all the libraries and dependencies required by the project.
-  - Can be large because it includes every package and sub-dependency specified in the project.
-- **Note**:
-  - You typically don’t need to manually edit this folder.
-  - If deleted, it can be recreated by running `npm install`.
-
-## 2. `package.json`
-- **Description**:
-  - The `package.json` file acts as the manifest file for a Node.js project, containing metadata such as project name, version, description, author, and dependencies.
-- **Key Fields**:
-  - `"name"`: The name of the project.
-  - `"version"`: The current version of the project.
-  - `"description"`: A brief description of the project.
-  - `"dependencies"`: Lists npm packages required for the project.
-  - `"devDependencies"`: Lists packages needed for development but not in production.
-  - `"scripts"`: Defines custom npm commands for running tasks (e.g., `"start": "node app.js"`).
-- **Common Commands**:
-  - `npm init`: Creates a new `package.json` file.
-  - `npm install <package>`: Adds a package to the project’s dependencies.
-  - `npm install <package> --save-dev`: Adds a package to `devDependencies`.
-
-## 3. `package-lock.json`
-- **Description**:
-  - The `package-lock.json` file is automatically generated when npm modifies the `node_modules` tree or `package.json`.
-  - Ensures consistent installation of dependencies by locking the versions.
-- **Purpose**:
-  - Prevents issues caused by updates to dependencies or sub-dependencies.
-  - Provides a detailed description of the dependency tree and specific versions installed.
-
-## 4. Other Common Files
-- **`.gitignore`**:
-  - Specifies files and directories that should be ignored by Git. Commonly used to exclude `node_modules` and other generated files.
-- **`README.md`**:
-  - A markdown file that serves as documentation for the project, typically including instructions for installation, usage, and contribution.
-
-
-## server
-
-Created the basic server using Express
-```
-const express = require("express")
-const app = express();
-const port = 3000;
-
-app.use("/test", (req, res) => {
-    res.send("Server started ")
-})
-
-app.use("/main", (req, res) => {
-    res.send("another route")
-})
-
-app.listen(port, () => {
-    console.log("Server started running on port " + port)
-})
-
-```
-
+Time to start the DevTinder backend. In this chapter you'll set up a Node.js project with **npm**, understand every file it creates, install **Express**, and write your first Express server, plus a tool that restarts it automatically while you code.
 
 > [!NOTE]
-> **`app.use()` is broader than it looks**
+> **In this chapter you'll learn**
+> - what `npm init` does, and every important field in `package.json`
+> - **dependencies vs devDependencies**, and version numbers like `^5.1.0`
+> - what `node_modules` and `package-lock.json` are, and what goes in `.gitignore`
+> - what Express is, and how to write a basic Express server
+> - how `app.use()` matches routes, and why **order matters**
+> - auto-restarting with `nodemon` or `node --watch`, and global vs local installs
 >
-> `app.use("/test", ...)` matches **every HTTP method** (GET, POST, DELETE...) **and every path that starts with `/test`**, so `/test/abc` and `/test/x/y` hit it too. That is right for middleware, but for an endpoint use the method-specific form:
->
-> ```javascript
-> app.get("/test", (req, res) => res.send("Server started"));
-> ```
->
-> Chapter S2 05 compares `app.use` and `app.all` in detail.
+> **Before you start:** read [Chapter 11: Creating the Server](../Chapter%2011%20-%20Creating%20the%20Server/README.md) (the `http` module). Code for the whole backend: [DevTinder backend repository](https://github.com/akshadjaiswal/devTinder-backend).
 
-## Understanding the `-g` Flag in `npm install`
+---
 
-## What is `-g` in `npm install`?
-The `-g` flag stands for "global" and is used with the `npm install` command to install packages globally on your system, rather than locally within a specific project.
+## Step 1: Create the project with npm
 
-## Local vs. Global Installation
+**npm** (Node Package Manager) comes with Node.js ([Chapter 01: Introduction to NodeJs](../Chapter%2001-%20Introduction%20to%20NodeJs/README.md)). It creates projects, installs packages and runs scripts.
 
-### Local Installation (Default)
-- When you run `npm install <package>`, the package is installed locally in the `node_modules` directory of the current project.
-- The package is only accessible within that project and is added to the project's `package.json` dependencies.
-
-### Global Installation (`-g` Flag)
-- When you run `npm install -g <package>`, the package is installed globally on your system.
-- This makes the package accessible from the command line in any directory.
-- Global installation is typically used for packages that provide command-line tools (e.g., `npm`, `nodemon`, `eslint`).
-
-> [!TIP]
-> **Prefer local dev tools + `npx` over global installs**
->
-> Global packages are not listed in `package.json`, so a teammate (or your server) won't get the same version. For project tools like `nodemon`, install them as a dev dependency and run them through npm scripts:
->
-> ```bash
-> npm install --save-dev nodemon
-> npx nodemon app.js          # or add "dev": "nodemon app.js" to scripts
-> ```
->
-> Also, Node 18.11+ has a built-in watch mode: `node --watch app.js`.
-
-
-## Example Usage
-To install a package globally:
 ```bash
-npm install -g <package>
-npm install -g nodemon
+mkdir devTinder-backend
+cd devTinder-backend
+npm init          # answers a few questions (name, version, entry point...)
+# or: npm init -y  to accept all defaults
 ```
+
+This creates **`package.json`**, the project's identity card.
+
+### `package.json`, field by field
+
+```json
+{
+  "name": "devtinder-backend",
+  "version": "1.0.0",
+  "description": "Backend for DevTinder",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/app.js",
+    "dev": "nodemon src/app.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
+  }
+}
+```
+
+| Field | What it's for |
+|---|---|
+| `name`, `version`, `description` | identify the project |
+| `main` | the entry file when someone `require`s this package |
+| `scripts` | shortcuts you run with `npm run <name>`: `npm run dev`. (`start` and `test` work without `run`: `npm start`) |
+| `dependencies` | packages your app needs **to run** in production (Express, Mongoose...) |
+| `devDependencies` | packages needed **only while developing** (nodemon, test tools, linters) |
+| `type` | `"module"` makes `.js` files ES Modules ([Chapter 04: module.export & require](../Chapter%2004%20-%20module.export%20%26%20require/README.md)); the course leaves it out, so files are CommonJS |
+
+### Version numbers: semantic versioning
+
+Packages use **semantic versioning (semver)**: `MAJOR.MINOR.PATCH`, for example `5.1.0`.
+
+- **PATCH** (`5.1.0 → 5.1.1`): bug fixes only.
+- **MINOR** (`5.1.0 → 5.2.0`): new features, nothing breaks.
+- **MAJOR** (`4.21.0 → 5.0.0`): **breaking changes**; your code may need updating.
+
+The symbol in front says which updates `npm install` may pick:
+
+| In `package.json` | Allows | Example |
+|---|---|---|
+| `^5.1.0` (caret, the default) | minor and patch updates | any `5.x.x` ≥ 5.1.0 |
+| `~5.1.0` (tilde) | patch updates only | `5.1.x` |
+| `5.1.0` | exactly this version | `5.1.0` |
+
+---
+
+## Step 2: Install Express
+
+```bash
+npm install express
+```
+
+Three things happen:
+
+1. Express (and everything Express itself depends on) is downloaded into **`node_modules/`**.
+2. `"express": "^5.x.x"` is added to `dependencies` in `package.json`.
+3. **`package-lock.json`** is created or updated.
+
+> [!IMPORTANT]
+> `npm install express` now installs **Express 5** (the default since 2025). The original lectures used **Express 4**. Almost everything in this course works the same in both; the differences that matter (route path syntax and async error handling) are pointed out in [Chapter S2 04: Routing and Request handlers](../Chapter%20S2%2004%20Routing%20and%20Request%20handlers/README.md) and [Chapter S2 05: Middlewares and Error Handlers](../Chapter%20S2%2005%20Middlewares%20and%20Error%20Handlers/README.md). To match the lectures exactly, install `npm install express@4`.
+
+### `node_modules/`
+
+The folder where all installed packages live, including the packages **your** packages depend on (Express alone pulls in dozens). It can get large, but you never edit it and **never commit it to Git**: anyone can recreate it with `npm install`.
+
+### `package-lock.json`
+
+`package.json` says *"Express, any 5.x version"*. **`package-lock.json`** records the **exact** version of **every** package that was actually installed, including nested ones.
+
+Why it matters: without it, you might install Express 5.1.0 today and your teammate 5.3.0 next month, getting different behaviour. With the lock file, everyone installs the **same versions**. **Commit it to Git.**
+
+- `npm install` installs from `package.json` and updates the lock file if needed.
+- **`npm ci`** installs **exactly** what's in the lock file (and fails if it doesn't match `package.json`). Use it on servers and in CI pipelines.
+
+### `.gitignore`
+
+A file that tells Git which files **not** to track:
+
+```
+node_modules/
+.env
+```
+
+`.env` holds secrets like your database password ([Chapter S2 06: Database, Schema, Models & Mongoose](../Chapter%20S2%2006%20Database%2C%20Schema%2C%20Models%20%26%20Mongoose/README.md)). It must never reach GitHub.
+
+---
+
+## Step 3: What is Express?
+
+**Express** is a minimal **web framework** for Node.js. In [Chapter 11: Creating the Server](../Chapter%2011%20-%20Creating%20the%20Server/README.md) you built a server with the raw `http` module and wrote `if (req.url === ...)` chains by hand. Express does the repetitive parts for you:
+
+- **routing** by method and path, including parameters like `/user/:id`
+- **middleware**: reusable functions that run before your route handlers ([Chapter S2 05: Middlewares and Error Handlers](../Chapter%20S2%2005%20Middlewares%20and%20Error%20Handlers/README.md))
+- helpers such as `res.send()`, `res.json()`, `res.status()`
+- parsing JSON request bodies (`express.json()`), query strings, and more
+
+Under the hood, Express still uses `http.createServer`.
+
+---
+
+## Step 4: Your first Express server
+
+The course puts the code in `src/app.js`:
+
+```javascript
+// src/app.js
+const express = require("express");
+
+const app = express(); // create an Express application
+
+app.get("/test", (req, res) => {
+  res.send("Hello from the test route!");
+});
+
+app.get("/", (req, res) => {
+  res.send("Namaste from DevTinder!");
+});
+
+app.listen(3000, () => {
+  console.log("Server is listening on port 3000");
+});
+```
+
+Run it with `node src/app.js` and open `http://localhost:3000/test`.
+
+- `express()` creates the **app**, the object you attach routes and middleware to.
+- `app.get(path, handler)` handles **GET** requests to that **exact** path.
+- The **handler** `(req, res) => {}` is called a **request handler** or **route handler**. Express gives it richer versions of the `req` and `res` you saw in [Chapter 11: Creating the Server](../Chapter%2011%20-%20Creating%20the%20Server/README.md).
+- `res.send()` sends a response and sets the `Content-Type` for you (text, HTML or JSON, based on what you pass).
+- `app.listen(3000)` starts the server, just like `server.listen` in [Chapter 11: Creating the Server](../Chapter%2011%20-%20Creating%20the%20Server/README.md).
+
+### `app.use()` vs `app.get()`: matching and order
+
+The lectures start with `app.use()`. It behaves differently from `app.get()`:
+
+```javascript
+app.use("/test", (req, res) => {
+  res.send("Hello from /test");
+});
+```
+
+`app.use("/test", ...)` matches:
+
+- **every HTTP method** (GET, POST, DELETE...), not just GET
+- **every path that starts with `/test` as a whole segment**: `/test`, `/test/abc`, `/test/abc/xyz`, but **not** `/testing`
+
+That makes `app.use` right for **middleware** (code that should run for many routes), but too broad for a normal endpoint. For endpoints, use the method-specific functions (`app.get`, `app.post`...).
+
+### Order matters
+
+Express checks routes **from top to bottom** and uses the **first one that matches** and sends a response:
+
+```javascript
+app.use("/", (req, res) => {
+  res.send("Catch-all!");          // "/" is a prefix of EVERY path...
+});
+
+app.get("/test", (req, res) => {
+  res.send("This never runs");     // ...so GET /test is answered above
+});
+```
+
+A request to `/test` gets *"Catch-all!"*: `app.use("/")` matches every path, and it comes first. Fix it by putting **specific routes first** and broad ones last, or by using `app.get` instead of `app.use`.
+
+---
+
+## Step 5: Restart automatically while you code
+
+Node.js loads your code once at startup. After every change you'd have to stop the server (`Ctrl + C`) and start it again. Two ways to automate that:
+
+**Option 1: Node's built-in watch mode** (Node 18.11+, nothing to install):
+
+```bash
+node --watch src/app.js
+```
+
+**Option 2: nodemon**, the long-time favourite, with more options:
+
+```bash
+npm install --save-dev nodemon
+```
+
+Then add scripts to `package.json`:
+
+```json
+"scripts": {
+  "start": "node src/app.js",
+  "dev": "nodemon src/app.js"
+}
+```
+
+Now `npm run dev` starts the server and restarts it every time you save. Use `npm start` in production, where you don't want automatic restarts on file changes.
+
+### Global vs local installs, and `npx`
+
+The lectures install nodemon **globally**:
+
+```bash
+npm install -g nodemon     # -g = global: available as a command everywhere
+```
+
+| | Local install (default) | Global install (`-g`) |
+|---|---|---|
+| Where | the project's `node_modules/` | a system-wide folder |
+| Recorded in `package.json`? | yes | no |
+| Teammates and servers get it with `npm install`? | yes | no, everyone installs it separately, maybe a different version |
+| Typical use | almost everything | general command-line tools you use across all projects |
+
+For project tools, a **local dev dependency** is the safer choice: everyone gets the same version. npm scripts automatically find locally installed tools. To run one directly from the terminal, use **`npx`**:
+
+```bash
+npx nodemon src/app.js   # runs the project's own nodemon
+```
+
+---
+
+## Common mistakes
+
+- **Committing `node_modules/`** or `.env` to Git. Add both to `.gitignore` first thing.
+- **Not committing `package-lock.json`**: teammates get different versions.
+- **`app.use("/", ...)` at the top**, catching every request.
+- **Forgetting to restart** the server after a change (or forgetting to use nodemon/`--watch`).
+- **`EADDRINUSE: address already in use :::3000`**: your server is already running in another terminal. Stop it first.
+
+---
+
+## Key takeaways
+
+- `npm init` creates **`package.json`**: scripts, **dependencies** (needed to run) and **devDependencies** (needed to develop).
+- Versions use **semver** (`MAJOR.MINOR.PATCH`); `^` allows minor updates, `~` only patches.
+- **`node_modules/`** is never committed; **`package-lock.json`** always is. Use `npm ci` on servers.
+- **Express** is a minimal framework on top of the `http` module. `npm install express` gives you **Express 5**.
+- `app.use(path)` matches **all methods** and **all sub-paths**; `app.get(path)` matches GET on the exact path. Routes are checked **in order**.
+- Use `node --watch` or **nodemon** (as a dev dependency) to restart on changes.
+
+---
+
+## Interview questions
+
+<details>
+<summary><b>Q1.</b> What is <code>package.json</code>?</summary>
+
+It's the manifest of a Node.js project: its name and version, the scripts you can run (`npm start`, `npm run dev`), and the packages it depends on, split into `dependencies` (needed in production) and `devDependencies` (needed only for development). `npm install` reads it to install everything.
+
+</details>
+
+<details>
+<summary><b>Q2.</b> What is the difference between <code>package.json</code> and <code>package-lock.json</code>?</summary>
+
+`package.json` lists dependencies with **version ranges** (`^5.1.0`). `package-lock.json` records the **exact** installed version of **every** package in the dependency tree, so every install produces the same `node_modules`. Both should be committed.
+
+</details>
+
+<details>
+<summary><b>Q3.</b> What is the difference between dependencies and devDependencies?</summary>
+
+`dependencies` are needed for the app to **run** (express, mongoose). `devDependencies` are only needed while **developing or building** (nodemon, jest, eslint). Production installs can skip dev dependencies with `npm ci --omit=dev`, making deployments smaller.
+
+</details>
+
+<details>
+<summary><b>Q4.</b> What do <code>^</code> and <code>~</code> mean in version numbers?</summary>
+
+With semantic versioning (`MAJOR.MINOR.PATCH`), `^1.2.3` accepts any `1.x.x` at or above 1.2.3 (minor and patch updates), while `~1.2.3` accepts only `1.2.x` (patch updates). Neither allows a new major version, which may contain breaking changes.
+
+</details>
+
+<details>
+<summary><b>Q5.</b> What is the difference between <code>npm install</code> and <code>npm ci</code>?</summary>
+
+`npm install` installs dependencies based on `package.json` and may update `package-lock.json`. `npm ci` deletes `node_modules` and installs **exactly** what `package-lock.json` says, failing if the two files disagree. `npm ci` is faster and reproducible, which is why CI pipelines and servers use it.
+
+</details>
+
+<details>
+<summary><b>Q6.</b> What is Express.js and why use it instead of the <code>http</code> module?</summary>
+
+Express is a minimal, unopinionated web framework built on Node's `http` module. It adds routing (methods, paths, parameters), a middleware system, request body parsing, and helpers like `res.json()` and `res.status()`. You write far less boilerplate than with raw `http`, while keeping full control.
+
+</details>
+
+<details>
+<summary><b>Q7.</b> What is the difference between <code>app.use()</code> and <code>app.get()</code>?</summary>
+
+`app.get(path, handler)` handles only **GET** requests whose path matches **exactly** (plus parameters). `app.use(path, fn)` runs for **every method** and for every path that **starts with** `path` as a whole segment (`/user` matches `/user/42`, not `/users`). `app.use` is meant for middleware and mounting routers.
+
+</details>
+
+<details>
+<summary><b>Q8.</b> What is <code>npx</code>?</summary>
+
+`npx` runs a package's command-line tool: from the local `node_modules/.bin` if the package is installed in the project, or by downloading it temporarily if it isn't (for example `npx create-vite@latest`). It avoids global installs.
+
+</details>
+
+---
+
+## What's next
+
+Your server has two routes. In [Chapter S2 04: Routing and Request handlers](../Chapter%20S2%2004%20Routing%20and%20Request%20handlers/README.md) you'll learn all the HTTP methods, route parameters and query strings, how Express matches paths, and how to test your API with Postman.

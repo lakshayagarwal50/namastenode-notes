@@ -1,158 +1,125 @@
-# Diving into APIs
+# Chapter S2 07: Diving into the APIs
 
-## Code Demonstration Link
+In [Chapter S2 06: Database, Schema, Models & Mongoose](../Chapter%20S2%2006%20Database%2C%20Schema%2C%20Models%20%26%20Mongoose/README.md) the signup route saved a hardcoded user. Now you'll build real, dynamic APIs: create a user from the request body, find users, delete them and update them, the full CRUD set from [Chapter 13: Creating a database & mongodb](../Chapter%2013%20-%20Creating%20a%20database%20%26%20mongodb/README.md), this time with Express and Mongoose. You'll also learn the most common bugs and security holes in these APIs, and how to avoid them.
 
-* [DevTinder Backend Repository](https://github.com/akshadjaiswal/devTinder-backend)
-
-This README serves as a reference for API concepts and operations encountered while developing the DevTinder app. It includes notes on data handling, database interactions, and key differences between JavaScript and JSON objects.
-
----
-
-## Table of Contents
-1. [JavaScript Object vs JSON Object](#javascript-object-vs-json-object)
-2. [Receiving Data Through POST API](#receiving-data-through-post-api)
-3. [Retrieving Users from the Database](#retrieving-users-from-the-database)
-4. [Handling Duplicate Documents with findOne()](#handling-duplicate-documents-with-findone)
-5. [Delete API - Removing Documents from Database](#delete-api---removing-documents-from-database)
-6. [PATCH vs PUT API](#patch-vs-put-api)
-7. [Updating Data with PATCH API](#updating-data-with-patch-api)
-
----
-
-## 1. JavaScript Object vs JSON Object
-
-### Key Differences
-
-| Feature                         | JavaScript Object                                          | JSON (JavaScript Object Notation)                             |
-|---------------------------------|------------------------------------------------------------|---------------------------------------------------------------|
-| **Definition**                  | A collection of key-value pairs in JavaScript              | A text-based data format for representing structured data     |
-| **Data Types Supported**        | Any JavaScript type (string, number, boolean, array, object, function, etc.) | Limited to strings, numbers, booleans, arrays, objects, and null |
-| **Syntax**                      | Property names do not need to be in quotes                 | Property names must be in double quotes                       |
-| **Usage**                       | Primarily used within JavaScript code for manipulation     | Commonly used for data interchange between systems            |
-| **Parsing Requirement**         | Not required in JavaScript, as it's native                 | Needs `JSON.parse()` to convert to a JavaScript object        |
-| **Stringification Requirement** | `JSON.stringify()` is used to convert to JSON format       | Already in string format, no conversion needed for transmission |
-| **Functions Allowed**           | Can include functions as values                            | Does not support functions                                    |
-| **Comments**                    | Can contain comments                                       | Does not allow comments                                       |
-
----
-
-## 2. Receiving Data Through POST API
-
-### Overview
-The POST API is used to receive data from the client. In the DevTinder app, this data is often user information that needs to be stored in the database.
-
-### Process
-- **Step 1**: Set up a route that handles incoming POST requests.
-- **Step 2**: Extract data from the request body. Ensure data validation and sanitize inputs to prevent issues such as SQL injection or XSS.
-
-> [!WARNING]
-> **With MongoDB the risk is NoSQL injection and mass assignment, not SQL injection**
+> [!NOTE]
+> **In this chapter you'll learn**
+> - the difference between a **JavaScript object** and **JSON**
+> - how `express.json()` turns a request body into `req.body`
+> - a dynamic **signup** API, plus APIs to **get**, **list**, **delete** and **update** users
+> - `find`, `findOne`, `findById`, `findByIdAndDelete`, `findByIdAndUpdate` and their options
+> - **mass assignment** and **NoSQL injection**, and how to prevent them
 >
-> There is no SQL here, but two very real problems apply to the code below:
->
-> - **Mass assignment:** `new User(req.body)` saves whatever the client sends. A user could add fields you never intended them to set (say `isAdmin: true` if that field exists in the schema). Pick fields explicitly: `const { firstName, lastName, emailId, password } = req.body`.
-> - **Operator injection:** if a client sends `{"emailId": {"$ne": null}}`, then `User.findOne({ emailId: req.body.emailId })` matches the **first user in the database**. Validate that values are strings, or turn on `mongoose.set('sanitizeFilter', true)`.
+> **Before you start:** read [Chapter S2 04: Routing and Request handlers](../Chapter%20S2%2004%20Routing%20and%20Request%20handlers/README.md) (`req.params`, `req.query`, `req.body`) and [Chapter S2 06: Database, Schema, Models & Mongoose](../Chapter%20S2%2006%20Database%2C%20Schema%2C%20Models%20%26%20Mongoose/README.md) (models).
 
-- **Step 3**: Once validated, structure the data appropriately before pushing it into the database.
-- **Step 4**: Handle errors or success responses based on database operations to provide feedback to the client.
+---
+
+## JavaScript objects vs JSON
+
+They look almost the same, which confuses many beginners:
 
 ```javascript
-app.use(express.json());
-//signup api for signing the user
+// a JavaScript object: lives in memory, part of your code
+const user = { firstName: "Akshay", age: 22, greet() { return "hi"; } };
+
+// JSON: TEXT that follows strict rules, used to send data between programs
+const json = '{"firstName":"Akshay","age":22}';
+```
+
+| | JavaScript object | JSON |
+|---|---|---|
+| What it is | a value in memory | a **string** (text format) |
+| Keys | quotes optional | **must** use double quotes |
+| Values | anything: functions, `undefined`, `Date`, ... | only strings, numbers, booleans, `null`, arrays, objects |
+| Used for | working with data in code | **sending** data over the network or saving to files |
+| Convert | `JSON.stringify(obj)` → JSON | `JSON.parse(json)` → object |
+
+When Postman sends `{"firstName":"Akshay"}`, it arrives at your server as **text**. Something has to parse it into a JavaScript object.
+
+### `express.json()`
+
+That something is Express's built-in **middleware** ([Chapter S2 05: Middlewares and Error Handlers](../Chapter%20S2%2005%20Middlewares%20and%20Error%20Handlers/README.md)):
+
+```javascript
+app.use(express.json()); // register once, BEFORE the routes
+```
+
+For every request with a `Content-Type: application/json` header, it reads the body, runs `JSON.parse`, and puts the result in **`req.body`**. Without it, `req.body` is `undefined`.
+
+---
+
+## Create: a dynamic signup API
+
+```javascript
 app.post("/signup", async (req, res) => {
-    const data = req.body;
-    const user = new User(data)
+  const user = new User(req.body); // build the document from the request
 
-    try {
-        await user.save();
-        res.send("User added successfully")
-
-    } catch (err) {
-        res.status(400).send("Error in saving the user:" + err.message)
-    }
-})
+  try {
+    await user.save();
+    res.status(201).send("User added successfully");
+  } catch (err) {
+    res.status(400).send("Error saving the user: " + err.message);
+  }
+});
 ```
----
 
-## 3. Retrieving Users from the Database
+Send this from Postman (**Body → raw → JSON**):
 
-### Overview
-Fetching users from the database is essential for listing or displaying information on the frontend.
+```json
+{
+  "firstName": "Virat",
+  "lastName": "Kohli",
+  "emailId": "virat@kohli.com",
+  "password": "Virat@123",
+  "age": 35
+}
+```
 
-### Process
-- **Step 1**: Set up a GET API route that triggers the database query for retrieving users.
-- **Step 2**: Define query filters (if any) based on the request parameters. For example, you may want to fetch users with specific attributes.
-- **Step 3**: Execute the query and structure the results before sending them back in the API response.
-- **Step 4**: Ensure the response format is JSON, allowing the client to process and display data as needed.
+It works, but `new User(req.body)` has a security problem, explained next.
+
+### Mass assignment: never trust `req.body` blindly
+
+`new User(req.body)` copies **whatever the client sends** into the document. Mongoose's **strict mode** (on by default) drops fields that aren't in the schema, which helps. But any field that **is** in the schema can be set by the client, even ones they shouldn't control, such as a future `isAdmin` or `isPremium` flag. This is called **mass assignment**.
+
+Pick the allowed fields explicitly:
 
 ```javascript
-// Feed API - get all the users form the database
+app.post("/signup", async (req, res) => {
+  const { firstName, lastName, emailId, password } = req.body; // only these
+
+  const user = new User({ firstName, lastName, emailId, password });
+  // ...save as before
+});
+```
+
+In [Chapter S2 08: Data Sanitization & Schema Validations](../Chapter%20S2%2008%20Data%20Sanitization%20%26%20Schema%20Validations/README.md) you'll add validation and in [Chapter S2 09: Encrypting Passwords](../Chapter%20S2%2009%20-%20Encrypting%20Passwords/README.md) password hashing to this route.
+
+---
+
+## Read: getting users
+
+### All users: `find`
+
+```javascript
+// Feed API: GET /feed → all users
 app.get("/feed", async (req, res) => {
-
-    try {
-        const users = await User.find({})
-        if (users.length === 0) {
-            res.send("No user found")
-        } else {
-            console.log(users);
-            res.send(users)
-        }
-    }
-    catch (err) {
-        res.status(400).send("Something went wrong")
-    }
-
-})
+  try {
+    const users = await User.find({}); // {} = no filter = everyone
+    res.send(users);
+  } catch (err) {
+    res.status(500).send("Something went wrong");
+  }
+});
 ```
----
 
-## 4. Handling Duplicate Documents with findOne()
+`find` always returns an **array**: `[]` if nothing matches. (The real feed, with filtering and pagination, comes in [Chapter S2 14: Building Feed API and Pagination](../Chapter%20S2%2014%20Building%20Feed%20API%20and%20Pagination/README.md).)
 
-### Overview
-When `findOne()` is used with duplicate email documents in the database, MongoDB will return the **first matching document** it finds based on the collection's internal document ordering.
+### One user by email: `findOne`
 
-### Key Points
-- **Ordering**: MongoDB does not guarantee a specific order unless specified with an index. The document returned will typically be the first found, according to the insertion order.
-
-> [!WARNING]
-> **Correction: only `.sort()` guarantees order**
->
-> An index alone does not guarantee the order of results; neither does insertion order (MongoDB returns documents in "natural order", which can change after updates or on a replica set). If the order matters, say so: `User.findOne({ emailId }).sort({ createdAt: 1 })`. Better still, make duplicates impossible with a unique index on `emailId`.
-
-- **Best Practice**: To avoid duplicates, enforce uniqueness in fields like email by using unique indexes.
-```javascript
-    //user API to find the single user by by email
-    app.get("/user", async (req, res) => {
-        //getting user from body
-        const userEmail = req.body.emailId;
-        try {
-            const users = await User.findOne({ emailId: userEmail })
-            if (users.length === 0) {
-                res.status(400).send("User not found")
-            } else {
-
-                // console.log(users)
-                res.send(users)
-            }
-        }
-        catch (err) {
-            res.status(400).send("Something went wrong")
-        }
-    })
-```
----
-
-
-> [!CAUTION]
-> **Bug: `findOne()` returns a document or `null`, never an array**
->
-> - When a user exists, `users.length` is `undefined`, so the check is meaningless.
-> - When **no** user exists, `users` is `null`, and `null.length` throws `TypeError: Cannot read properties of null`. The `catch` then replies *"Something went wrong"* instead of *"User not found"*.
->
-> Also, sending a body with a **GET** request is discouraged (many clients and proxies drop it). Use a query parameter instead. Fixed version:
+The course version reads the email from the **body** of a **GET** request and checks `users.length`. Both are problems, so here's a fixed version first, then the explanation:
 
 ```javascript
-// GET /user?emailId=someone@example.com
+// GET /user?emailId=virat@kohli.com
 app.get("/user", async (req, res) => {
   try {
     const user = await User.findOne({ emailId: req.query.emailId });
@@ -161,96 +128,59 @@ app.get("/user", async (req, res) => {
     }
     res.send(user);
   } catch (err) {
+    res.status(500).send("Something went wrong");
+  }
+});
+```
+
+1. **`findOne` returns one document or `null`, never an array.** Checking `user.length === 0` doesn't work: for a found user, `.length` is `undefined`; for a missing user, `null.length` **throws** `TypeError`, so the client gets *"Something went wrong"* instead of *"User not found"*. Check `if (!user)` instead.
+2. **Use the query string for GET.** A body on a GET request is discouraged, and many clients and proxies drop it. Put lookups in `req.query` (or `req.params`).
+
+If two documents had the same email, `findOne` returns **one** of them; without `.sort()`, MongoDB doesn't promise which. The real fix is to make duplicates impossible with a **unique** email ([Chapter S2 08: Data Sanitization & Schema Validations](../Chapter%20S2%2008%20Data%20Sanitization%20%26%20Schema%20Validations/README.md)).
+
+### One user by ID: `findById`
+
+```javascript
+// GET /user/6702a1f4c3e9b8a1d2f4e5a6
+app.get("/user/:userId", async (req, res) => {
+  const user = await User.findById(req.params.userId); // shortcut for findOne({ _id: ... })
+  if (!user) return res.status(404).send("User not found");
+  res.send(user);
+});
+```
+
+Mongoose converts the string ID into an ObjectId for you. An invalid ID string (like `"abc"`) makes the query throw a **`CastError`**, so wrap it in `try/catch` (or rely on the error handler in Express 5: [Chapter S2 05: Middlewares and Error Handlers](../Chapter%20S2%2005%20Middlewares%20and%20Error%20Handlers/README.md)).
+
+---
+
+## Delete: `findByIdAndDelete`
+
+```javascript
+// DELETE /user/6702a1f4c3e9b8a1d2f4e5a6
+app.delete("/user/:userId", async (req, res) => {
+  try {
+    const deleted = await User.findByIdAndDelete(req.params.userId);
+    if (!deleted) return res.status(404).send("User not found");
+    res.send("User deleted successfully");
+  } catch (err) {
     res.status(400).send("Something went wrong");
   }
 });
 ```
 
-## 5. Delete API - Removing Documents from Database
-
-### Overview
-The Delete API is used to remove specific documents from the database, allowing for efficient data management.
-
-### Key Method: `findByIdAndDelete()`
-- Accepts the document's `_id` to identify and delete the target document.
-- Returns the deleted document or `null` if no document is found.
-- **Usage**: Primarily used for deleting user profiles or unwanted data from the collection.
-```javascript
-    //delete user API - deleting a user by its id
-app.delete("/user", async (req, res) => {
-    const userId = req.body.userId;
-
-    try {
-        const users = await User.findByIdAndDelete(userId);
-        res.send("User deleted Successfully")
-
-    } catch (err) {
-        res.status(400).send("Something went wrong")
-    }
-})
-```
----
-
-
-> [!NOTE]
-> **Small improvements to the delete API**
->
-> - `findByIdAndDelete` returns `null` when nothing matched, but the code always answers *"User deleted Successfully"*. Check the result and send `404` if it is `null`.
-> - A **DELETE** body has the same problem as a GET body. The REST way is to put the ID in the URL: `app.delete("/user/:userId", ...)` and read `req.params.userId`.
-
-## 6. PATCH vs PUT API
-
-| Feature                         | PATCH                                                      | PUT                                                         |
-|---------------------------------|------------------------------------------------------------|-------------------------------------------------------------|
-| **Purpose**                     | To partially update a document                             | To completely replace a document                            |
-| **Required Data**               | Only the fields that need updating                         | All fields, even if only one field changes                  |
-| **Typical Use Case**            | Updating a few fields, like changing a user's email        | Replacing or re-uploading an entire document                |
-| **Database Interaction**        | Updates specific fields, leaving others unchanged          | Replaces the document with a new version                    |
-| **HTTP Response Code**          | Typically 200 (OK) or 204 (No Content)                     | Typically 200 (OK) or 204 (No Content)                      |
+`findByIdAndDelete` returns the **deleted document**, or `null` if nothing matched. Check it, so you don't report success for a user that never existed. (The course sends the ID in the body; putting it in the URL is the REST way, and DELETE bodies have the same problem as GET bodies.)
 
 ---
 
-## 7. Updating Data with PATCH API
-
-### Overview
-The PATCH API is used to update specific fields within a document without affecting other data.
-
-### Key Method: `findByIdAndUpdate()`
-- Accepts the document's `_id` and an object with updated data.
-- Only the fields in the update object will be modified; others remain unchanged.
-- **Use Case**: Ideal for updating user information like username, bio, or profile picture without affecting other fields.
-```javascript
-// patch user API - updating the data of user
-app.patch("/user", async (req, res) => {
-    const userId = req.body.userId;
-    const data = req.body;
-
-    try {
-        const user = await User.findByIdAndUpdate({ _id: userId }, data, { returnDocument: "before" });
-        console.log(user)
-        res.send("User updated successfully")
-
-    } catch (err) {
-        res.status(400).send("Something went wrong")
-    }
-})
-```
----
-
-
-> [!WARNING]
-> **Three things to know about `findByIdAndUpdate`**
->
-> 1. **Schema validators do NOT run on updates by default.** `minLength`, `enum`, custom `validate()` and so on only run on `save()` / `create()`. Add `{ runValidators: true }` or invalid data goes straight into the database.
-> 2. `{ returnDocument: "before" }` returns the document **as it was before** the update, so `console.log(user)` shows old data. Use `"after"` to get the updated version.
-> 3. The first argument should be the **id itself**. `findByIdAndUpdate({ _id: userId }, ...)` happens to work because Mongoose unwraps it, but the intended form is `findByIdAndUpdate(userId, ...)`.
+## Update: `findByIdAndUpdate`
 
 ```javascript
+// PATCH /user/6702a1f4c3e9b8a1d2f4e5a6   body: { "age": 36, "about": "Cricketer" }
 app.patch("/user/:userId", async (req, res) => {
   try {
     const user = await User.findByIdAndUpdate(req.params.userId, req.body, {
-      returnDocument: "after",
-      runValidators: true,
+      returnDocument: "after",   // return the UPDATED document (default is "before")
+      runValidators: true,       // apply schema validation to the update
     });
     if (!user) return res.status(404).send("User not found");
     res.send(user);
@@ -260,7 +190,55 @@ app.patch("/user/:userId", async (req, res) => {
 });
 ```
 
-### Request lifecycle of these APIs
+The options matter more than they look:
+
+| Option | Default | Why you want it |
+|---|---|---|
+| `returnDocument: "after"` (or `new: true`) | `"before"`: you get the **old** document | so the response shows the data as it is **now** |
+| `runValidators: true` | `false`: schema validators are **skipped** for updates | otherwise invalid data goes straight into the database ([Chapter S2 08: Data Sanitization & Schema Validations](../Chapter%20S2%2008%20Data%20Sanitization%20%26%20Schema%20Validations/README.md)) |
+
+Also note:
+
+- Mongoose wraps the update in `$set` for you, so only the fields you send change. That's **PATCH** behaviour ([Chapter S2 02: Features, HLD LLD and Planning](../Chapter%20S2%2002%20Features%2C%20HLD%20%20LLD%20and%20Planning/README.md)).
+- The first argument is the **ID itself**: `findByIdAndUpdate(userId, ...)`. Passing `{ _id: userId }` happens to work too, but it isn't the intended form.
+- This route still lets a client update **any** field, including `emailId` or `password`. [Chapter S2 08: Data Sanitization & Schema Validations](../Chapter%20S2%2008%20Data%20Sanitization%20%26%20Schema%20Validations/README.md) adds a list of allowed fields.
+
+### PATCH vs PUT for this API
+
+| | PATCH | PUT |
+|---|---|---|
+| Body contains | only the fields to change | the complete document |
+| Missing fields | stay as they are | are removed |
+| Mongoose equivalent | `findByIdAndUpdate` (with `$set`) | `findOneAndReplace` / `replaceOne` |
+
+---
+
+## NoSQL injection
+
+There's no SQL here, but MongoDB has its own injection problem. Look at this login lookup:
+
+```javascript
+const user = await User.findOne({ emailId: req.body.emailId });
+```
+
+If a client sends **an object instead of a string**:
+
+```json
+{ "emailId": { "$ne": null } }
+```
+
+the query becomes `{ emailId: { $ne: null } }`: *"any user whose email is not null"*, which matches **the first user in the database**. Combined with a weak password check, that's an account takeover.
+
+Defences:
+
+- **Validate types**: make sure `emailId` is a string (and a valid email) before querying. The validation helpers in [Chapter S2 08: Data Sanitization & Schema Validations](../Chapter%20S2%2008%20Data%20Sanitization%20%26%20Schema%20Validations/README.md) and [Chapter S2 09: Encrypting Passwords](../Chapter%20S2%2009%20-%20Encrypting%20Passwords/README.md) do this.
+- **Turn on Mongoose's filter sanitizing** once, at startup:
+
+```javascript
+mongoose.set("sanitizeFilter", true);
+```
+
+It wraps any object containing operators in `$eq`, so `{ "$ne": null }` is compared as a **literal value** and matches nothing. (We checked this on Mongoose 9: the filter becomes `{ emailId: { $eq: { $ne: null } } }`.)
 
 ```mermaid
 sequenceDiagram
@@ -290,4 +268,83 @@ sequenceDiagram
 
 </details>
 
-This README is part of the DevTinder backend documentation. Expand upon these notes as you dive deeper into API handling and database management.
+---
+
+## Common mistakes
+
+- **No `express.json()`**: `req.body` is `undefined`.
+- **Treating `findOne`'s result as an array**: `null.length` crashes.
+- **Forgetting `runValidators: true`** on updates: bad data gets saved.
+- **Not checking for `null`** after `findById...`: reporting success for something that doesn't exist.
+- **`new User(req.body)`** with sensitive fields in the schema: mass assignment.
+- **Passing `req.body` values straight into filters**: NoSQL injection.
+
+---
+
+## Key takeaways
+
+- **JSON is text**; a JavaScript object is a value in memory. `express.json()` parses JSON bodies into `req.body`.
+- `find()` returns an **array**; `findOne()` and `findById()` return a document or **`null`**.
+- `findByIdAndDelete` / `findByIdAndUpdate` return `null` when nothing matched: send a **404**.
+- For updates, use **`returnDocument: "after"`** and **`runValidators: true`**.
+- Pick allowed fields explicitly (**mass assignment**) and validate input types (**NoSQL injection**); `mongoose.set("sanitizeFilter", true)` adds a safety net.
+- Use **query strings or params** for GET/DELETE inputs, not bodies.
+
+---
+
+## Interview questions
+
+<details>
+<summary><b>Q1.</b> What is the difference between JSON and a JavaScript object?</summary>
+
+A JavaScript object is an in-memory data structure; it can contain functions, `undefined`, dates and so on, and keys don't need quotes. JSON is a **text format** for exchanging data: keys must be double-quoted, and values are limited to strings, numbers, booleans, null, arrays and objects. `JSON.stringify` converts an object to JSON, and `JSON.parse` converts JSON back to an object.
+
+</details>
+
+<details>
+<summary><b>Q2.</b> What does <code>express.json()</code> do?</summary>
+
+It's built-in body-parsing middleware. For requests with `Content-Type: application/json`, it reads the raw body, parses it with `JSON.parse`, and stores the result in `req.body`. It must be registered before the routes that need it. It also limits body size (100 KB by default), which protects against huge payloads.
+
+</details>
+
+<details>
+<summary><b>Q3.</b> What's the difference between <code>find</code>, <code>findOne</code> and <code>findById</code>?</summary>
+
+`find(filter)` returns an **array** of all matching documents (empty if none). `findOne(filter)` returns the **first** matching document or `null`. `findById(id)` is shorthand for `findOne({ _id: id })`, with the string cast to an ObjectId; an invalid ID throws a `CastError`.
+
+</details>
+
+<details>
+<summary><b>Q4.</b> Do Mongoose validators run on <code>findByIdAndUpdate</code>?</summary>
+
+**Not by default.** Validators run on `save()` and `create()`. For query updates (`updateOne`, `findOneAndUpdate`, `findByIdAndUpdate`), you must pass `{ runValidators: true }`. Even then, update validators only check the fields in the update, and inside them `this` isn't the document.
+
+</details>
+
+<details>
+<summary><b>Q5.</b> What is NoSQL injection, and how do you prevent it?</summary>
+
+It's when user input that should be a plain value is an **object with query operators**, changing the query's meaning. For example `{"emailId": {"$ne": null}}` turns "find this email" into "find any user". Prevent it by validating input types (ensure strings are strings), using a validation library, and enabling `mongoose.set('sanitizeFilter', true)`, or `mongoose.trusted()` for filters you build yourself.
+
+</details>
+
+<details>
+<summary><b>Q6.</b> What is mass assignment?</summary>
+
+A vulnerability where the server copies all request fields into a database model (`new User(req.body)` or an update with `req.body`), letting attackers set fields they shouldn't control, like a role or a verified flag. The fix is an **allow-list**: copy only the specific fields each endpoint should accept.
+
+</details>
+
+<details>
+<summary><b>Q7.</b> What does <code>{ new: true }</code> / <code>{ returnDocument: "after" }</code> do in <code>findOneAndUpdate</code>?</summary>
+
+By default, `findOneAndUpdate` and `findByIdAndUpdate` return the document **as it was before** the update. `{ new: true }` (Mongoose's name) or `{ returnDocument: "after" }` (the driver's name) returns the **updated** document instead.
+
+</details>
+
+---
+
+## What's next
+
+Right now, anyone can sign up with an empty name, an age of 3 or the email `"banana"`. In [Chapter S2 08: Data Sanitization & Schema Validations](../Chapter%20S2%2008%20Data%20Sanitization%20%26%20Schema%20Validations/README.md) you'll add **validation** at the schema level and the API level so only clean data reaches the database.

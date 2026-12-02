@@ -1,27 +1,231 @@
-# DevTinder Project -Authentication, JWT & Cookies
+# Chapter S2 10: Authentication, JWT & Cookies
 
-## Code Demonstration Link
+HTTP is **stateless** ([Chapter S2 02: Features, HLD LLD and Planning](../Chapter%20S2%2002%20Features%2C%20HLD%20%20LLD%20and%20Planning/README.md)): every request arrives as if the server had never seen you before. So after a successful login, how does the server know that your **next** request comes from the same person? This chapter answers that with **cookies** and **JSON Web Tokens (JWT)**, then protects DevTinder's routes with an authentication middleware.
 
-* [DevTinder Backend Repository](https://github.com/akshadjaiswal/devTinder-backend)
-
-## Overview
-This document details the authentication process in the DevTinder app, focusing on JSON Web Tokens (JWT), cookie management, and security best practices. Understanding these concepts ensures secure user authentication and efficient session management.
-
----
-
-## 1. Authentication
-
-### Key Concepts:
-- Authentication verifies the user's identity by matching the email and password with database records.
-- Upon successful login:
-  1. The server generates a **JWT token**.
-  2. The token is sent back to the client and stored in a **cookie**.
-  3. Subsequent requests use the token for validation.
+> [!NOTE]
+> **In this chapter you'll learn**
+> - **authentication vs authorization**
+> - two ways to remember a logged-in user: **sessions** and **tokens**
+> - what **cookies** are, and the attributes that make them safe (`HttpOnly`, `Secure`, `SameSite`)
+> - what a **JWT** is, how it's built, signed and verified
+> - a login that sets a JWT cookie, and a **`userAuth`** middleware that protects routes
+> - moving logic into the model with **schema methods**
+> - the main attacks (XSS, CSRF, stolen tokens) and how to defend against them
+>
+> **Before you start:** read [Chapter S2 05: Middlewares and Error Handlers](../Chapter%20S2%2005%20Middlewares%20and%20Error%20Handlers/README.md) (middleware) and [Chapter S2 09: Encrypting Passwords](../Chapter%20S2%2009%20-%20Encrypting%20Passwords/README.md) (login with bcrypt).
 
 ---
 
+## Authentication vs authorization
 
-### The whole authentication flow
+- **Authentication (AuthN): who are you?** Proving your identity: logging in with email and password.
+- **Authorization (AuthZ): what are you allowed to do?** Checking permissions: can this user review **this** connection request?
+
+Authentication always comes first. In status codes: failing authentication is **401**; failing authorization is **403** ([Chapter S2 05: Middlewares and Error Handlers](../Chapter%20S2%2005%20Middlewares%20and%20Error%20Handlers/README.md)).
+
+---
+
+## How does the server remember you?
+
+After `POST /login` succeeds, the server gives the client **something to show on every later request**, like a wristband at a concert: you show your ticket once at the gate, then just flash the wristband.
+
+There are two main designs:
+
+| | Session-based | Token-based (JWT) |
+|---|---|---|
+| What the client keeps | a random **session ID** | a **token** that itself contains the user ID, signed by the server |
+| What the server keeps | a **session store** (memory, Redis, DB) mapping ID → user | **nothing**; it just checks the signature |
+| Checking a request | look the session ID up in the store | verify the token's signature, no lookup needed |
+| Logging out | delete the session: **instant** | the token stays valid until it **expires** (more below) |
+| Scaling to many servers | every server needs the shared session store | any server with the secret can verify |
+
+DevTinder uses **JWTs, stored in a cookie**.
+
+---
+
+## Cookies
+
+A **cookie** is a small piece of data that a **server asks the browser to store**, and that the browser then **sends back automatically** with every request to that site.
+
+1. The server responds with a header: `Set-Cookie: token=eyJhbGci...`
+2. The browser saves it.
+3. On every later request to the same site, the browser adds: `Cookie: token=eyJhbGci...`
+
+Your frontend code doesn't have to do anything; the browser handles it.
+
+### Cookie attributes that matter
+
+| Attribute | What it does | Why you want it |
+|---|---|---|
+| `HttpOnly` | JavaScript on the page **can't read** the cookie (`document.cookie` won't show it) | if an attacker injects a script into your site (**XSS**), they can't steal the token |
+| `Secure` | sent **only over HTTPS** | nobody on the network can read it in transit |
+| `SameSite=Lax` / `Strict` | not sent on requests **started by other websites** | blocks most **CSRF** attacks (explained below) |
+| `Expires` / `Max-Age` | when the browser deletes it | limits how long a stolen cookie is useful |
+| `Path`, `Domain` | which URLs it's sent to | keep it as narrow as possible |
+
+> [!NOTE]
+> Why a cookie and not `localStorage`? Both live in the browser. The real advantage is **`HttpOnly`**: an `HttpOnly` cookie can't be read by JavaScript at all, while anything in `localStorage` can be read by **any** script on the page, including an injected one.
+
+---
+
+## JSON Web Tokens (JWT)
+
+A **JWT** is a compact string with **three parts** separated by dots:
+
+```
+eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJfaWQiOiI2NzAyYTFmNCIsImlhdCI6MTc5NjE5NTAyNSwiZXhwIjoxNzk2MjgxNDI1fQ.4k9ZQ2...
+└────────── header ──────────────┘ └──────────────────────── payload ───────────────────────┘ └ signature ┘
+```
+
+| Part | Contains |
+|---|---|
+| **Header** | the token type and the signing algorithm, e.g. `{ "alg": "HS256", "typ": "JWT" }` |
+| **Payload** | the **claims**: data about the user, e.g. `{ "_id": "6702a1f4...", "iat": 1796195025, "exp": 1796281425 }` (`iat` = issued at, `exp` = expires at, both in seconds) |
+| **Signature** | a cryptographic **HMAC** of the header and payload, made with the server's **secret key** |
+
+### Signed, not encrypted
+
+The header and payload are just **Base64URL-encoded JSON**, an encoding, not encryption. **Anyone** holding the token can read them:
+
+```javascript
+// decoding the payload needs no secret at all
+Buffer.from(token.split(".")[1], "base64url").toString();
+// → {"_id":"6702a1f4c3e9b8a1d2f4e5a6","iat":1796195025,"exp":1796281425}
+```
+
+(Paste any token into [jwt.io](https://jwt.io) to see the same thing.)
+
+What the **signature** guarantees is that **nobody changed it**. Change one character of the payload (say, to someone else's `_id`) and the signature no longer matches. We tested it: `jwt.verify` throws `JsonWebTokenError: invalid signature`.
+
+So:
+
+- ✅ the server can **trust** the payload of a valid token, without a database lookup
+- ❌ never put **secrets** in the payload (passwords, private data); put only an ID and harmless claims
+
+### Creating and verifying tokens
+
+```bash
+npm install jsonwebtoken cookie-parser
+```
+
+```javascript
+const jwt = require("jsonwebtoken");
+
+// sign: create a token (synchronous when you don't pass a callback)
+const token = jwt.sign({ _id: user._id }, process.env.JWT_SECRET, { expiresIn: "1d" });
+
+// verify: check signature AND expiry; returns the payload, or THROWS
+const decoded = jwt.verify(token, process.env.JWT_SECRET);
+console.log(decoded._id);
+```
+
+`jwt.verify` throws:
+
+- `TokenExpiredError: jwt expired` when the `exp` time has passed
+- `JsonWebTokenError: invalid signature` when it was tampered with or signed with a different secret
+
+### The secret must be secret
+
+Anyone who knows the secret can **sign their own tokens** for any user ID, and log in as anyone. The original course notes hardcode a short secret (`"999@Akshad"`) in the source; once that code is on GitHub, the secret is public. Use a long random value from an environment variable ([Chapter S2 06: Database, Schema, Models & Mongoose](../Chapter%20S2%2006%20Database%2C%20Schema%2C%20Models%20%26%20Mongoose/README.md)):
+
+```bash
+# generate once, then put it in .env as JWT_SECRET=...
+node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+```
+
+---
+
+## Login: create the JWT and set the cookie
+
+Building on the login from [Chapter S2 09: Encrypting Passwords](../Chapter%20S2%2009%20-%20Encrypting%20Passwords/README.md):
+
+```javascript
+const cookieParser = require("cookie-parser");
+const jwt = require("jsonwebtoken");
+
+app.use(express.json());
+app.use(cookieParser()); // needed to READ cookies (req.cookies)
+
+app.post("/login", async (req, res) => {
+  try {
+    const { emailId, password } = req.body;
+
+    const user = await User.findOne({ emailId });
+    if (!user) throw new Error("Invalid credentials");
+
+    const isPasswordValid = await bcrypt.compare(password, user.password);
+    if (!isPasswordValid) throw new Error("Invalid credentials");
+
+    // create the token...
+    const token = jwt.sign({ _id: user._id }, process.env.JWT_SECRET, {
+      expiresIn: "1d",
+    });
+
+    // ...and send it in a cookie
+    res.cookie("token", token, {
+      httpOnly: true,                                  // JS can't read it
+      secure: process.env.NODE_ENV === "production",   // HTTPS only in production
+      sameSite: "lax",                                 // blocks most CSRF
+      maxAge: 24 * 60 * 60 * 1000,                     // 1 day, same as the JWT
+    });
+
+    res.send("Login successful!");
+  } catch (err) {
+    res.status(401).send("ERROR: " + err.message);
+  }
+});
+```
+
+- **`res.cookie(name, value, options)` is built into Express.** You don't need any package to **set** a cookie.
+- **Reading** cookies is different: without the **`cookie-parser`** middleware, `req.cookies` is `undefined`. With it, `req.cookies.token` holds the value.
+- Keep the **cookie lifetime** and the **JWT lifetime** the same. (The original code sets an 8-hour cookie with a 1-day JWT, which works but is confusing.)
+
+---
+
+## Protecting routes: the `userAuth` middleware
+
+Now write the check **once**, as middleware ([Chapter S2 05: Middlewares and Error Handlers](../Chapter%20S2%2005%20Middlewares%20and%20Error%20Handlers/README.md)), and put it in front of every route that needs a logged-in user:
+
+```javascript
+// src/middlewares/auth.js
+const jwt = require("jsonwebtoken");
+const User = require("../models/user");
+
+const userAuth = async (req, res, next) => {
+  try {
+    const { token } = req.cookies;
+    if (!token) {
+      return res.status(401).send("Please login!");
+    }
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET); // throws if invalid/expired
+    const user = await User.findById(decoded._id);
+    if (!user) {
+      return res.status(401).send("User not found");
+    }
+
+    req.user = user;  // hand the logged-in user to the route handler
+    next();
+  } catch (err) {
+    res.status(401).send("ERROR: " + err.message);
+  }
+};
+
+module.exports = { userAuth };
+```
+
+```javascript
+// a protected route
+app.get("/profile", userAuth, (req, res) => {
+  res.send(req.user); // userAuth already loaded the user
+});
+```
+
+Things to notice:
+
+- **401, not 400**, for missing, invalid or expired tokens. The frontend uses 401 to know it should send the user to the login page ([Chapter S2 17: DevTinder UI - Part 3](../Chapter%20S2%2017%20DevTinder%20UI%20-%20Part%203/README.md)).
+- **`req.user = user`**: middleware can attach data to `req`, and every later handler can use it. Route handlers never trust a user ID from the body or URL to decide "who am I"; they use `req.user`.
+- Loading the user from the database on every request costs one query, but it means a **deleted** user is locked out immediately.
 
 ```mermaid
 sequenceDiagram
@@ -55,267 +259,152 @@ sequenceDiagram
 
 </details>
 
-## 2. Cookies
-
-### What are Cookies?
-- Cookies are small pieces of data stored on the client-side and sent to the server with every request.
-
-### JWT in Cookies
-- Storing JWT tokens in cookies ensures that the server can validate user sessions without relying on client-side storage like `localStorage`.
-
-> [!NOTE]
-> **Clarification: a cookie is also client-side storage**
->
-> Cookies live in the browser too. The real advantage over `localStorage` is the **`HttpOnly`** flag: an `HttpOnly` cookie **can't be read by JavaScript**, so an XSS bug on your page can't steal the token, while anything in `localStorage` can be read by any script on the page. Without `HttpOnly` the cookie gives no such protection.
-
-- **Validation**:
-  - Every request includes the token stored in cookies, allowing the server to verify its authenticity.
-
-### Cookie Expiry
-- Cookies can have an expiration time to enforce session time limits, improving security and user control.
-
 ---
 
-## 3. JWT (JSON Web Tokens)
+## Schema methods: moving logic into the model
 
-### Key Steps in Authentication Using JWT:
-1. **Password Validation**:
-   - After verifying the email and password, proceed to generate a JWT.
-   
-2. **Token Creation**:
-   - A JWT token is created using the `jsonwebtoken` package with `jwt.sign`.
-   - The token includes:
-     - **Header**: Information about the token type and signing algorithm.
-     - **Payload**: Contains user-specific data (e.g., user ID).
-     - **Signature**: Ensures the token’s integrity.
+Signing tokens and checking passwords are things **a user** does. Mongoose lets you attach such functions to every document with **`schema.methods`**:
 
 ```javascript
- //create a jwt token
-    const token = await jwt.sign({ _id: user._id }, "999@Akshad", { expiresIn: "1d" })
-```
+// src/models/user.js
+const jwt = require("jsonwebtoken");
+const bcrypt = require("bcryptjs");
 
-> [!CAUTION]
-> **Never hardcode the JWT secret**
->
-> Anyone who knows `"999@Akshad"` can **sign their own tokens** for any user ID and log in as anyone. This code is public on GitHub, so this secret is effectively public. Use a long random value from an environment variable:
->
-> ```bash
-> # generate once, put in .env as JWT_SECRET=...
-> node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
-> ```
->
-> ```javascript
-> const token = jwt.sign({ _id: user._id }, process.env.JWT_SECRET, { expiresIn: "1d" });
-> ```
->
-> Also, `jwt.sign` and `jwt.verify` are **synchronous** when you don't pass a callback, so the `await` in front of them does nothing (harmless, but misleading).
+userSchema.methods.getJWT = function () {
+  const user = this; // the document the method was called on
+  return jwt.sign({ _id: user._id }, process.env.JWT_SECRET, { expiresIn: "1d" });
+};
 
-3. **Sending Token in Cookies**:
-   - The generated token is added to cookies and sent back to the user as part of the response.
-
----
-
-## 4. `res.cookie` Method
-
-### Cookie Setup:
-- The `res.cookie` method is used to send cookies from the server to the client.
-- **Setup**:
-  - Install `cookie-parser` middleware to parse and manage cookies easily.
-
-> [!WARNING]
-> **Correction: `res.cookie()` doesn't need `cookie-parser`**
->
-> - **Setting** a cookie with `res.cookie()` is **built into Express**.
-> - **Reading** cookies from the request needs `cookie-parser`. Without it, `req.cookies` is `undefined`.
->
-> ```javascript
-> const cookieParser = require("cookie-parser");
-> app.use(cookieParser());   // now req.cookies.token works
-> ```
-
-- Cookies can include settings like:
-  - **Expiration Time**: Defines when the cookie will expire.
-  - **HTTPOnly**: Ensures cookies are inaccessible via client-side scripts, reducing XSS risks.
-
-```javascript
-    res.cookie("token", token, { expires: new Date(Date.now() + 8 * 3600000) })
-```
-
----
-
-
-> [!IMPORTANT]
-> **The code above doesn't set the security flags it describes**
->
-> As written, the cookie is readable by JavaScript and sent over plain HTTP. A safer version:
->
-> ```javascript
-> res.cookie("token", token, {
->   httpOnly: true,                                  // JS can't read it (blocks XSS theft)
->   secure: process.env.NODE_ENV === "production",   // HTTPS only in production
->   sameSite: "lax",                                 // not sent on cross-site POSTs (CSRF)
->   maxAge: 24 * 60 * 60 * 1000,                     // match the JWT's 1 day expiry
-> });
-> ```
->
-> Also note the mismatch in the original: the **cookie** expires in **8 hours** but the **JWT** in **1 day**. Keep them the same so behaviour is predictable.
-
-## 5. JWT.io
-
-### Understanding JWT Components:
-1. **Header (Red)**:
-   - Contains metadata about the token, such as type (`JWT`) and signing algorithm (e.g., `HS256`).
-
-2. **Payload (Purple)**:
-   - Contains claims, which are statements about the user (e.g., user ID).
-
-3. **Signature (Blue)**:
-   - Verifies that the token was not tampered with and is signed by the server.
-
-> [!WARNING]
-> **A JWT is signed, not encrypted: anyone can read the payload**
->
-> The header and payload are just **Base64URL-encoded JSON**. Paste any token into jwt.io, or run `atob(token.split(".")[1])` in the browser console, and you see its contents. The signature only proves **nobody changed it**. So:
->
-> - Put only an ID and non-secret claims in the payload, never passwords, emails you want private, or other secrets.
-> - Anyone who has the token string **is** that user until it expires. Treat it like a password.
-
-
----
-
-## 6. Security Concepts
-
-### Cookie Hijacking or Stealing
-- **Definition**:
-  - Attackers can intercept or steal cookies via network vulnerabilities or client-side attacks.
-- **Mitigation**:
-  - Use `Secure` and `HTTPOnly` attributes for cookies.
-  - Implement HTTPS to encrypt cookie transmission.
-  - Rotate tokens periodically to limit exposure.
-
-> [!NOTE]
-> **One more attack to know with cookies: CSRF**
->
-> Because the browser sends cookies **automatically**, a malicious site can make your browser submit a form to `devtinder.com/request/send/...` and your login cookie goes with it. **`SameSite=Lax`** (or `Strict`) stops the cookie being sent on those cross-site requests, which blocks most CSRF. (Chrome treats cookies without a `SameSite` attribute as `Lax` by default, but set it explicitly.)
-
-
----
-
-## 7. Middleware: `UserAuthentication`
-
-### Purpose:
-- Verifies the JWT token sent in cookies for every protected route.
-- Ensures only authenticated users can access restricted resources.
-
-### Process:
-- The middleware uses `jwt.verify` to validate the token.
-- If the token is invalid or missing, the request is denied with an appropriate error response.
-
-```javascript
-const jwt = require("jsonwebtoken")
-const User = require("../Models/user")
-const userAuth = async (req, res, next) => {
-    try {
-        const { token } = req.cookies
-        if (!token) {
-            throw new Error("Not a Vaid token !!")
-        }
-
-        const deocodedObj = await jwt.verify(token, "999@Akshad")
-        const { _id } = deocodedObj;
-
-        const user = await User.findById(_id);
-        if (!user) {
-            throw new Error("User Not Found")
-        }
-        req.user= user;
-        next();
-    } catch (err) {
-        res.status(400).send("ERROR : " + err.message)
-    }
-}
-module.exports = {
-    userAuth
-}
-```
-
-> [!NOTE]
-> **Use 401 for authentication failures**
->
-> A missing, expired or invalid token means *"you are not authenticated"*, which is **`401 Unauthorized`**. `400 Bad Request` tells the frontend the request was malformed, so it won't know to send the user to the login page. Use **`403 Forbidden`** when the user *is* logged in but not allowed to do the action.
->
-> ```javascript
-> } catch (err) {
->   res.status(401).send("Please login");
-> }
-> ```
-
-## What are `Schema.methods` in Mongoose?
-
-### Definition:
-- `Schema.methods` is an object where you can define custom instance methods for a schema.
-- These methods are available on all documents created with the schema.
-
-> [!CAUTION]
-> **Use `function`, not an arrow function, for schema methods**
->
-> Inside a schema method, `this` is the document. Arrow functions don't have their own `this`, so with `userSchema.methods.getJWT = async () => {...}` the value of `this` is `undefined` and `this._id` crashes. Always write `async function () { ... }`, as the example below does.
-
-
-### Use Cases:
-1. **Password Management**:
-   - Use methods to hash passwords, compare hashed passwords during login, or perform other password-related operations.
-   
-2. **Token Generation**:
-   - Attach functions to generate JWT tokens for authentication directly to the schema.
-
-3. **Custom Business Logic**:
-   - Add reusable methods for specific operations on schema instances, such as calculating derived data or formatting outputs.
-```javascript
-// for jwt
-    userSchema.methods.getjwt = async function () {
-    const user = this;
-    const token = await jwt.sign({ _id: this._id }, "999@Akshad", { expiresIn: "1d" })
-
-    return token;
-}
-
-// for password validation
 userSchema.methods.validatePassword = async function (passwordInputByUser) {
-    const user = this;
-    const passwordHash = user.password;
-    const isValidPassword = await bcrypt.compare(passwordInputByUser, passwordHash);
-    return isValidPassword;
-
-}
+  const user = this;
+  return bcrypt.compare(passwordInputByUser, user.password);
+};
 ```
 
----
+The login route becomes shorter and easier to read:
 
-## Advantages of Using `Schema.methods`
+```javascript
+const user = await User.findOne({ emailId });
+if (!user) throw new Error("Invalid credentials");
 
-1. **Encapsulation**:
-   - Encapsulate document-specific logic within the schema for better modularity and readability.
+const isPasswordValid = await user.validatePassword(password);
+if (!isPasswordValid) throw new Error("Invalid credentials");
 
-2. **Reusability**:
-   - Define functions once and reuse them across all instances of the schema.
+const token = user.getJWT();
+res.cookie("token", token, { httpOnly: true, sameSite: "lax", maxAge: 86400000 });
+```
 
-3. **Integration with Mongoose Models**:
-   - Work seamlessly with Mongoose's querying and data manipulation features.
+> [!CAUTION]
+> Write schema methods with **`function`**, never an arrow function. Inside a method, `this` must be the document; arrow functions don't have their own `this`, so `this._id` would be `undefined`.
 
----
-
-## Common Use Cases in DevTinder
-
-1. **Authentication**:
-   - Attach methods to hash passwords during signup and compare passwords during login.
-
-2. **JWT Integration**:
-   - Add a method to generate JWT tokens after successful password validation.
-
-3. **Data Transformation**:
-   - Create methods to sanitize or format data before sending it to the client.
+Schema methods give you **encapsulation** (user logic lives in the user model), **reuse** (any route can call `user.getJWT()`) and **readability**.
 
 ---
 
+## Security: the attacks to know
+
+| Attack | What happens | Defence |
+|---|---|---|
+| **XSS** (Cross-Site Scripting) | attacker's JavaScript runs on your site and steals tokens or acts as the user | `HttpOnly` cookies; React escapes output by default; never insert untrusted HTML |
+| **CSRF** (Cross-Site Request Forgery) | another website makes the user's browser send a request to your API, **with the cookie attached automatically** | `SameSite=Lax/Strict` cookies; CSRF tokens for sensitive forms |
+| **Token theft in transit** | someone on the network reads the cookie | `Secure` flag + HTTPS everywhere ([Chapter S3 03: Adding a custom Domain name](../Chapter%20S3%2003%20Adding%20a%20custom%20Domain%20name/README.md)) |
+| **Stolen token** | whoever has the token **is** that user until it expires | short expiry; refresh tokens; server-side revocation for sensitive apps |
+| **Leaked secret** | attacker signs tokens for any user | long random secret in env vars; rotate it if leaked |
+
+### Access tokens and refresh tokens
+
+Larger apps often use **two** tokens:
+
+- a short-lived **access token** (5–15 minutes) sent with every request
+- a long-lived **refresh token** (days or weeks), stored more carefully, used only to get a new access token
+
+If an access token is stolen, it's useful for minutes, not days. Refresh tokens can be stored in the database, so they **can** be revoked. DevTinder keeps it simple with one token valid for a day.
+
 ---
+
+## Common mistakes
+
+- **Hardcoding the JWT secret** in source code.
+- **Forgetting `cookie-parser`**: `req.cookies` is `undefined` and every request looks logged out.
+- **Cookies without `HttpOnly`/`Secure`/`SameSite`.**
+- **Putting sensitive data in the JWT payload**: anyone can decode it.
+- **Using arrow functions** in `schema.methods`.
+- **Answering 400** for auth failures, instead of 401.
+- **Trusting a user ID from the request body** instead of `req.user` from the middleware.
+
+---
+
+## Key takeaways
+
+- **Authentication** = who you are (401 when it fails); **authorization** = what you may do (403).
+- **Sessions** keep state on the server; **JWTs** carry signed state in the token, so the server stays stateless.
+- A JWT is **header.payload.signature**: **readable by anyone**, but **tamper-proof** thanks to the signature.
+- `res.cookie()` is built in; **`cookie-parser`** is needed to **read** cookies.
+- Set cookies with **`HttpOnly`, `Secure`, `SameSite`** and a sensible expiry; keep the secret in an env var.
+- A **`userAuth` middleware** verifies the token, loads the user into **`req.user`**, and protects any route it's placed in front of.
+
+---
+
+## Interview questions
+
+<details>
+<summary><b>Q1.</b> What is the difference between authentication and authorization?</summary>
+
+**Authentication** verifies **who** the user is (login with credentials, verifying a token). **Authorization** decides **what** an authenticated user is allowed to do (roles, ownership checks). Failed authentication → 401; failed authorization → 403.
+
+</details>
+
+<details>
+<summary><b>Q2.</b> What is a JWT and what are its parts?</summary>
+
+A JSON Web Token is a compact, URL-safe token with three Base64URL-encoded parts: the **header** (algorithm, type), the **payload** (claims such as user ID, `iat`, `exp`) and the **signature** (an HMAC or digital signature over header and payload, using a secret or private key). The signature lets the server detect tampering.
+
+</details>
+
+<details>
+<summary><b>Q3.</b> Is a JWT encrypted?</summary>
+
+No, a normal (JWS) JWT is only **signed**. Anyone can Base64-decode the header and payload and read them. The signature guarantees **integrity** (it wasn't modified), not confidentiality. Don't put secrets in the payload. Encrypted tokens (JWE) exist but are rarely used for basic auth.
+
+</details>
+
+<details>
+<summary><b>Q4.</b> Session-based vs token-based authentication: what's the difference?</summary>
+
+With **sessions**, the server stores session data and gives the client a random session ID (usually in a cookie); each request is checked by looking up the session. With **JWTs**, the server signs a token containing the user's identity; it verifies the signature on each request without storing anything. Sessions are easy to revoke but need shared storage across servers; JWTs are stateless and scale easily but are hard to revoke before expiry.
+
+</details>
+
+<details>
+<summary><b>Q5.</b> What do the <code>HttpOnly</code>, <code>Secure</code> and <code>SameSite</code> cookie attributes do?</summary>
+
+`HttpOnly` hides the cookie from client-side JavaScript (`document.cookie`), which protects it from theft via XSS. `Secure` sends it only over HTTPS. `SameSite` controls whether it's sent on cross-site requests: `Strict` never, `Lax` only on top-level navigations (safe GET links), `None` always (requires `Secure`). This mainly protects against CSRF.
+
+</details>
+
+<details>
+<summary><b>Q6.</b> Where should you store a JWT in the browser: localStorage or a cookie?</summary>
+
+An **HttpOnly, Secure, SameSite cookie** is generally safer: JavaScript can't read it, so XSS can't steal it, and `SameSite` mitigates CSRF. `localStorage` is readable by any script on the page, so a single XSS bug exposes the token. Cookies need CSRF protection, which `SameSite` largely provides.
+
+</details>
+
+<details>
+<summary><b>Q7.</b> What are access tokens and refresh tokens?</summary>
+
+An **access token** is short-lived (minutes) and sent with every API request. A **refresh token** is long-lived, stored securely (often an HttpOnly cookie, and in the database), and used only to obtain new access tokens. This limits the damage from a stolen access token, and allows revocation by deleting refresh tokens on the server.
+
+</details>
+
+<details>
+<summary><b>Q8.</b> What is CSRF, and how do you prevent it?</summary>
+
+**Cross-Site Request Forgery**: a malicious site makes the victim's browser send a request to your site, and the browser automatically includes the victim's cookies, so the request is authenticated. Prevent it with `SameSite=Lax` or `Strict` cookies, anti-CSRF tokens, checking the `Origin`/`Referer` header, and never changing data with GET requests.
+
+</details>
+
+---
+
+## What's next
+
+`app.js` is getting long. In [Chapter S2 11: Diving into the APIs and Express router](../Chapter%20S2%2011%20Diving%20into%20the%20APIs%20and%20Express%20router/README.md) you'll split the APIs into **Express routers** (auth, profile, requests, users), and build the **logout** and **profile edit** APIs.

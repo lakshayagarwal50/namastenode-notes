@@ -1,179 +1,227 @@
-# Understanding Node.js: V8, libuv, and File Operations
+# Chapter 07: Sync, Async and `setTimeout(0)` in Code
 
-## Overview
-
-Node.js leverages the V8 engine and libuv library to provide efficient handling of both synchronous and asynchronous operations. This document explains the fundamental concepts of V8, libuv, and their interactions with file operations, including correct and incorrect usages of `fs.readFileSync` and `fs.readFile`.
-
-## Key Concepts
-
-### V8 Engine
-
-- **Purpose**: Executes JavaScript code.
-- **Behavior**: Runs JavaScript synchronously in a single thread, processing one line of code at a time.
-
-### libuv Library
-
-- **Purpose**: Manages asynchronous operations, including I/O tasks, timers, and more.
-- **Behavior**: Handles non-blocking operations and manages the event loop, allowing Node.js to perform tasks asynchronously without blocking the main thread.
-
-## Code Breakdown
-
-### Incorrect Usage of `fs.readFileSync`
-
-```javascript
-fs.readFileSync('./file.txt', 'utf-8', (err, data) => {
-    console.log("File data fetched synchronously: ", data);
-});
-```
-
-- **Issue**: `fs.readFileSync` is a synchronous method and does not accept a callback function.
-- **Behavior**:
-  - The file is read synchronously and its content is returned immediately.
-  - The callback provided is ignored.
-  - Data is not stored or printed because it is not captured.
-
-**Correct Usage of `fs.readFileSync`**:
-
-```javascript
-try {
-    const dataSync = fs.readFileSync('./file.txt', 'utf-8');
-    console.log("File data fetched synchronously: ", dataSync);
-} catch (err) {
-    console.error("Error reading file synchronously: ", err);
-}
-```
-
-- **Explanation**:
-  - `fs.readFileSync` reads the file synchronously, blocking the event loop until completion.
-  - The content is stored in `dataSync` and logged.
-
-### Synchronous Operations
-
-```javascript
-console.log("Hello! Async");
-
-function mulFn(x, y) {
-    const result = x * y;
-    return result;
-}
-
-var a = 1078698;
-var b = 20986;
-var c = mulFn(a, b);
-console.log("Multiplication result is: ", c);
-```
-
-- **Execution**:
-  - `console.log` prints "Hello! Async" immediately.
-  - `mulFn` calculates the product of `a` and `b` and logs the result.
-
-### Asynchronous Operations
-
-#### `crypto.pbkdf2`
-
-```javascript
-crypto.pbkdf2("myownpassword", "salt", 5000, 50, "sha512", (err, key) => {
-    console.log("Key is generated: ", key);
-    console.log("Key in hex format: ", key.toString('hex'));
-    console.log("Key in base64 format: ", key.toString('base64'));
-});
-```
-
-- **Execution**:
-  - Asynchronous operation managed by libuv.
-  - `crypto.pbkdf2` performs key derivation without blocking the main thread.
-  - The callback is invoked once the key is generated.
-
-#### `https.get`
-
-```javascript
-https.get("https://dummyjson.com/products/1", (res) => {
-    console.log("Fetched data successfully!");
-});
-```
-
-- **Execution**:
-  - Asynchronous HTTP request managed by libuv.
+[Chapter 06: libuv & async IO](../Chapter%2006%20-%20libuv%20%26%20async%20IO/README.md) explained the ideas: one thread, blocking vs non-blocking, and libuv doing the waiting. Now you'll see them in real code. For each example, **predict the output before reading it**. That habit is exactly what interviewers test.
 
 > [!NOTE]
-> **Clarification: not everything "managed by libuv" uses the thread pool**
+> **In this chapter you'll learn**
+> - how to read a program and predict the order of its output
+> - the difference between `readFileSync` and `readFile` in practice
+> - how a synchronous function blocks *everything*, measured in seconds
+> - why `setTimeout(fn, 0)` never runs immediately
 >
-> - `https.get` (network) uses the **OS's async sockets** (epoll / kqueue). No thread pool thread is used, however many requests are in flight.
-> - `crypto.pbkdf2` and `fs.readFile` use the **libuv thread pool** (4 threads by default). Run 5 `pbkdf2` calls at once and the 5th waits for a free thread.
+> **Before you start:** read [Chapter 06: libuv & async IO](../Chapter%2006%20-%20libuv%20%26%20async%20IO/README.md). All examples are in [`Code/`](./Code/): `sync.js`, `async.js`, `blocking.js` and `setTimeoutZero.js`.
 
-  - The request does not block the event loop.
-  - The callback is called when the data is fetched.
+---
 
-#### `setTimeout`
+## The one rule you need
+
+> **All synchronous code runs first, from top to bottom. Callbacks run only after that, when the call stack is empty.**
+
+Asynchronous functions like `fs.readFile`, `https.get` and `setTimeout` don't run your callback. They **register** it with libuv and return immediately. The callback runs later, once its result is ready **and** the main code has finished.
+
+---
+
+## Example 1: purely synchronous code
 
 ```javascript
-setTimeout(() => {
-    console.log("settimeout called after 5 sec");
-}, 5000);
+// sync.js
+console.log("Synchronous Code");
+
+var a = 62656954;
+var b = 6256546;
+
+function multiply(a, b) {
+  return a * b;
+}
+
+var c = multiply(a, b);
+console.log("Multiplication of a and b is " + c);
 ```
 
-- **Execution**:
-  - Asynchronous timer managed by libuv.
-  - `setTimeout` schedules a callback to be executed after 5 seconds.
-  - The event loop continues processing other tasks.
+Output:
 
-#### `fs.readFile`
+```
+Synchronous Code
+Multiplication of a and b is 392016114920884
+```
+
+Nothing surprising: every line runs in order on the call stack. No libuv involved.
+
+---
+
+## Example 2: mixing sync and async
 
 ```javascript
-fs.readFile('./file.txt', 'utf-8', (err, data) => {
-    console.log("File data is: ", data);
+// async.js (simplified)
+const fs = require("fs");
+const https = require("https");
+
+console.log("1. start");
+
+fs.readFileSync("./file.txt", "utf8");              // sync: blocks until the file is read
+console.log("2. after readFileSync");
+
+https.get("https://dummyjson.com/products/1", (res) => {
+  console.log("5?. data fetched");                  // async: network
+});
+
+setTimeout(() => {
+  console.log("6?. after 5 seconds");               // async: timer
+}, 5000);
+
+fs.readFile("./file.txt", "utf-8", (err, data) => {
+  console.log("4?. file data: " + data);            // async: file system
+});
+
+const c = 5 * 10;
+console.log("3. multiplication: " + c);
+```
+
+Typical output:
+
+```
+1. start
+2. after readFileSync
+3. multiplication: 50
+4?. file data: ...        ← usually first: a small local file reads fast
+5?. data fetched          ← a network round trip takes longer
+6?. after 5 seconds       ← the timer can't fire before 5 seconds
+```
+
+Read the order like this:
+
+1. Lines **1, 2 and 3** are synchronous, so they always come first and in order.
+2. The three callbacks (**4, 5, 6**) run later, in the order their results **become ready**. That's why they're marked with `?`: a slow disk or a fast network could swap 4 and 5. Only the 5-second timer is guaranteed to be last here.
+
+Who handles what:
+
+- `fs.readFile` → libuv's **thread pool** reads the file
+- `https.get` → the **operating system** watches the network socket (no thread pool)
+- `setTimeout` → libuv's **timers**
+
+[Chapter 10: Thread Pool in libuv](../Chapter%2010%20-%20Thread%20Pool%20in%20libuv/README.md) explains the thread pool vs OS difference in detail.
+
+### `readFileSync` with a callback does nothing useful
+
+A common beginner mistake:
+
+```javascript
+// ❌ Wrong: readFileSync does not take a callback
+fs.readFileSync("./file.txt", "utf-8", (err, data) => {
+  console.log(data); // never runs
 });
 ```
 
-- **Execution**:
-  - Asynchronous file read managed by libuv.
-  - The file is read without blocking the main thread.
-  - The callback is executed when the file read operation is complete.
-
-### Example Code Explained
+`readFileSync` **returns** the data. Extra arguments are ignored, so the callback never runs and the data is thrown away. The correct sync version:
 
 ```javascript
-console.log("Hello world");
-var a = 1078698;
-var b = 20986;
+// ✅ Sync: the result is the return value, errors are thrown
+try {
+  const data = fs.readFileSync("./file.txt", "utf-8");
+  console.log(data);
+} catch (err) {
+  console.error("Could not read file:", err.message);
+}
+```
 
-// Runs immediately when the call stack of the main thread is empty
+And the correct async versions:
+
+```javascript
+// ✅ Async with a callback: errors come as the FIRST argument
+fs.readFile("./file.txt", "utf-8", (err, data) => {
+  if (err) return console.error(err.message);
+  console.log(data);
+});
+
+// ✅ Async with Promises / async-await (what modern code usually uses)
+const fsp = require("fs/promises");
+async function main() {
+  const data = await fsp.readFile("./file.txt", "utf-8");
+  console.log(data);
+}
+main();
+```
+
+> [!TIP]
+> Node.js callbacks follow the **error-first** convention: `(err, result) => {}`. Always check `err` before using `result`.
+
+---
+
+## Example 3: watching the main thread get blocked
+
+`crypto.pbkdf2` derives a key from a password. It's deliberately slow (that's what makes it secure; more in [Chapter S2 09: Encrypting Passwords](../Chapter%20S2%2009%20-%20Encrypting%20Passwords/README.md)). Node.js has both versions:
+
+```javascript
+// blocking.js
+const crypto = require("node:crypto");
+
+console.log("Program started");
+
+// SYNC: blocks the main thread. 5,000,000 iterations takes seconds.
+crypto.pbkdf2Sync("akshumint999", "salt", 5000000, 20, "sha512");
+console.log("First synchronous key is generated");
+
+// ASYNC: runs on a libuv thread-pool thread; the callback runs later
+crypto.pbkdf2("akshumint999", "salt", 50000, 20, "sha512", (err, key) => {
+  console.log("Asynchronous key:", key);
+});
+
+function addition(x, y) {
+  return x + y;
+}
+console.log("Addition is: " + addition(5, 10));
+```
+
+Output (measured on a laptop, the whole run took about 4 seconds):
+
+```
+Program started
+                                         ← ~4 second pause: pbkdf2Sync blocks EVERYTHING
+First synchronous key is generated
+Addition is: 15                          ← runs right away: pbkdf2 (async) didn't block
+Asynchronous key: <Buffer 63 de 36 ...>
+```
+
+During those 4 seconds, the single thread can do **nothing else**. In a web server, every other user's request would be frozen. That's why `*Sync` functions don't belong in request handlers.
+
+> [!IMPORTANT]
+> Sync functions in Node.js have **no callback**: they return the result or throw an error. If you see a callback on a `*Sync` function, it's a bug.
+
+---
+
+## Example 4: `setTimeout(fn, 0)`
+
+```javascript
+// setTimeoutZero.js
+console.log("SetTimeoutZero demonstration");
+
+var a = 5;
+var b = 10;
+
 setTimeout(() => {
-    console.log("call me ASAP");
+  console.log("SetTimeout function after 3 seconds");
+}, 3000);
+
+setTimeout(() => {
+  console.log("Call me asap");
 }, 0);
 
-function mulFn(x, y) {
-    const result = x * y;
-    return result;
+function multiply(x, y) {
+  return x * y;
 }
-
-var c = mulFn(a, b);
-console.log("multiplication result is: ", c);
+console.log("Multiplication answer is : " + multiply(a, b));
 ```
 
-- **Explanation**:
-  - `console.log("Hello world");` executes immediately, printing "Hello world".
-  - `setTimeout(() => { console.log("call me ASAP"); }, 0);` schedules a callback to be executed as soon as the call stack is empty. Even though the timeout is set to 0 milliseconds, the callback is placed in the event queue and will run after the current stack of synchronous code has completed.
+Output:
 
-> [!NOTE]
-> **Clarification: what `setTimeout(fn, 0)` really guarantees**
->
-> - Node treats a delay of `0` as **1 ms**. The callback is never run "immediately"; it runs in the **timers phase** of a later event loop iteration, after the call stack is empty.
-> - "As soon as the call stack is empty" is a little too strong. Any `process.nextTick` callbacks and resolved Promises run **before** it, and so can other callbacks the loop reaches first. `0` means "as soon as possible after the current code", not "next".
->
-> Expected output of the example:
->
-> ```
-> Hello world
-> multiplication result is:  22637556228
-> call me ASAP
-> ```
+```
+SetTimeoutZero demonstration
+Multiplication answer is : 50
+Call me asap
+SetTimeout function after 3 seconds
+```
 
-  - `mulFn(x, y)` performs a synchronous multiplication of `a` and `b`, returning the result, which is then logged immediately.
-  - The output of the `setTimeout` callback ("call me ASAP") appears after all the synchronous code has executed, illustrating the non-blocking nature of asynchronous operations.
-
-
-### What happens step by step
+Why does "Call me asap" come **after** the multiplication, even with a delay of `0`?
 
 ```mermaid
 sequenceDiagram
@@ -202,10 +250,107 @@ sequenceDiagram
 
 </details>
 
-## Summary
+- `setTimeout` **never** runs its callback directly. It registers a timer with libuv and returns.
+- A delay of `0` is treated as **1 millisecond**. It means *"as soon as possible after the current code"*, not *"right now"*.
+- The callback can only run when the call stack is **empty** (all synchronous code finished) **and** the event loop reaches its **timers phase**.
 
-- **Synchronous Code**: Operations like `readFileSync`, `console.log`, and `mulFn` execute sequentially and block the main thread.
-- **Asynchronous Code**: Operations like `crypto.pbkdf2`, `https.get`, `setTimeout`, and `fs.readFile` are managed by libuv and do not block the event loop, allowing other operations to continue running.
+> [!NOTE]
+> The delay is a **minimum**, not a promise. If your synchronous code takes 2 seconds, a `setTimeout(fn, 0)` waits 2 seconds. Some other callbacks can also run before it: `process.nextTick` callbacks and resolved Promises always run first. [Chapter 09: libuv & event loop](../Chapter%2009%20-%20libuv%20%26%20event%20loop/README.md) explains this order exactly.
 
-The integration of V8 and libuv enables Node.js to handle multiple tasks efficiently, combining synchronous and asynchronous processing in a single-threaded environment.
-EOF
+---
+
+## Practice: predict the output
+
+```javascript
+console.log("A");
+setTimeout(() => console.log("B"), 0);
+setTimeout(() => console.log("C"), 10);
+console.log("D");
+for (let i = 0; i < 1e8; i++) {} // a slow loop, ~100 ms
+console.log("E");
+```
+
+<details>
+<summary><b>Answer</b></summary>
+
+```
+A
+D
+E
+B
+C
+```
+
+`A`, `D` and `E` are synchronous, so they print first. The slow loop delays **both** timers, but neither callback can interrupt it. Afterwards, both timers have expired; `B` (1 ms) was registered with an earlier deadline than `C` (10 ms), so it runs first.
+
+</details>
+
+---
+
+## Key takeaways
+
+- **All synchronous code runs first.** Callbacks run only after the call stack is empty.
+- Async callbacks run in the order their results **become ready**, which you often can't predict exactly.
+- `readFileSync` **returns** data and **throws** errors; it never takes a callback.
+- Node.js callbacks are **error-first**: `(err, result)`.
+- A `*Sync` function blocks the whole process, which freezes every user of a server.
+- `setTimeout(fn, 0)` means "after the current code, in the timers phase", with a minimum of 1 ms.
+
+---
+
+## Interview questions
+
+<details>
+<summary><b>Q1.</b> What is the output order of <code>console.log</code>, <code>setTimeout(0)</code> and a resolved Promise?</summary>
+
+```javascript
+console.log("1");
+setTimeout(() => console.log("2"), 0);
+Promise.resolve().then(() => console.log("3"));
+console.log("4");
+```
+
+Output: `1, 4, 3, 2`. Synchronous logs first (1, 4). Then the **microtask** queue (Promise callbacks) is emptied before the event loop moves on, so `3` comes before the timer callback `2`. See [Chapter 09: libuv & event loop](../Chapter%2009%20-%20libuv%20%26%20event%20loop/README.md).
+
+</details>
+
+<details>
+<summary><b>Q2.</b> What is the difference between <code>fs.readFile</code> and <code>fs.readFileSync</code>?</summary>
+
+`readFileSync` blocks the thread until the file is read, then **returns** the content (and **throws** on error). `readFile` starts the read on libuv's thread pool, returns immediately, and delivers the content to an **error-first callback** later. In servers, use `readFile` or `fs.promises.readFile` so other requests aren't blocked.
+
+</details>
+
+<details>
+<summary><b>Q3.</b> Does <code>setTimeout(fn, 0)</code> run immediately?</summary>
+
+No. It schedules `fn` to run in the event loop's timers phase after at least **1 ms**, and only once the call stack is empty. All remaining synchronous code, `process.nextTick` callbacks and Promise callbacks run before it.
+
+</details>
+
+<details>
+<summary><b>Q4.</b> What is an error-first callback?</summary>
+
+It's the Node.js convention where a callback's **first parameter is an error** (or `null` if everything went fine) and the following parameters are the results: `(err, data) => {}`. It forces you to think about the error case, and lets errors be passed along without throwing across async boundaries.
+
+</details>
+
+<details>
+<summary><b>Q5.</b> Why are synchronous functions dangerous in a Node.js server?</summary>
+
+All requests share **one** JavaScript thread. A synchronous call (`readFileSync`, `pbkdf2Sync`, a huge `JSON.parse`, a long loop) occupies that thread until it finishes, so **every other request waits**. The server looks frozen. They're fine at startup (reading a config file once) but not inside request handlers.
+
+</details>
+
+<details>
+<summary><b>Q6.</b> What is "callback hell", and how do you avoid it?</summary>
+
+It's deeply nested callbacks (callback inside callback inside callback), which are hard to read and handle errors in. Avoid it with **Promises** and **`async/await`** (`await fsp.readFile(...)`), by splitting code into small named functions, and with `util.promisify` for old callback-style APIs.
+
+</details>
+
+---
+
+## What's next
+
+You've seen V8 run synchronous code and libuv handle the async parts. Before diving into the event loop, [Chapter 08: Deep dive into v8 JS Engine](../Chapter%2008%20-%20%20Deep%20dive%20into%20v8%20JS%20Engine/README.md) goes inside V8 itself: how your code is parsed, interpreted, optimized, and how memory is cleaned up.

@@ -1,123 +1,197 @@
-# Creating a Server
+# Chapter 11: Creating a Server
 
-## Q: What is a server?
-**A: Understanding Servers: Hardware and Software**
-
-- What is `Server` ?
-The term "server" can refer to both hardware and software, depending on the context. 
-    -  `Hardware` : A physical machine (computer) that provides resources and services to other computers (clients) over a network
-
-    - `Software` :  An application or program that handles requests and delivers data to clients.
-
-- Deploying an Application on a Server
-
-    -  When someone says "deploy your app on a server," they usually mean:
-    
-    1 **Hardware Aspect** : You need a physical machine (server) to run your application. This machine has a CPU, RAM, storage, etc.
- 
-    2 **Operating System OS** : The server hardware runs an operating system like Linux or Windows. Your application runs on this OS.
-   
-    3 **Server Software** : The software (e.g., a web server like Apache or an application server built with Node.js) that handles requests from users.
-
-## Client-Server Architecture
-
- The term "client" refers to someone accessing a server. Imagine a user sitting at a computer wanting to access a file from a server. For this, the client needs to open a socket connection (not to be confused with WebSocket). Every client has an IP address, and every server has an IP address as well. The client could be a web browser.
-
-To access the file, the client opens a socket connection. On the server side, there should be an application that is listening for such requests, retrieves the requested file, and sends it back to the client.
-
-There can be multiple clients, and each client creates a socket connection to get data. After the data is received, the socket connection is closed. If the client needs to make another request, a new socket connection is created, data is retrieved, and the connection is closed again
+You've learned how Node.js works inside. Now you'll build something with it: an HTTP server, using only Node.js's built-in `http` module. Along the way you'll learn what servers, IP addresses, ports, sockets and HTTP messages really are: knowledge you'll use in every chapter of Season 2.
 
 > [!NOTE]
-> **Update: connections are usually reused, not closed after every request**
+> **In this chapter you'll learn**
+> - the two meanings of "server": hardware and software
+> - IP addresses, ports, and how a request finds the right program
+> - sockets, TCP connections and keep-alive; and how WebSockets differ
+> - what an HTTP request and response contain
+> - how to build a server with the `http` module, with simple routing and JSON responses
+> - why almost everyone uses Express instead (Season 2)
 >
-> Opening a new connection per request was how **HTTP/1.0** worked. Since **HTTP/1.1**, connections are **kept alive** by default: the browser opens a TCP connection (plus a TLS handshake for HTTPS) once, then sends many requests over it. HTTP/2 goes further and runs many requests **at the same time** over one connection. Opening a connection is expensive, so reusing it is a big part of why modern sites feel fast.
+> **Before you start:** read [Chapter 02: JS on the Server](../Chapter%2002%20JS%20on%20the%20Server/README.md) (client and server basics). The original example is in [`Code/Server.js`](./Code/Server.js).
 
+---
 
-## Q: Can I create multiple servers?
-**A :** Yes, you can create multiple HTTP servers.
+## What is a server?
 
-  Now, suppose a user is sending a request. How do we know which server it should go to?
+"Server" has two meanings, and people switch between them all the time:
 
- When I mention creating an HTTP server, it means we are setting up two different Node.js applications. The distinction between these servers is defined by a port, which is a 4-digit number (e.g., port 3000).
+- **Hardware:** a physical computer, usually in a data centre, with a CPU, RAM, storage and a network connection. It runs all the time.
+- **Software:** a **program** that listens for requests and sends back responses. Your Node.js app is a software server.
+
+When someone says *"deploy your app to a server"*, they mean all three layers:
+
+1. **Hardware**: a machine (today usually a rented virtual machine, such as an AWS EC2 instance)
+2. **Operating system**: usually Linux, running on that machine
+3. **Server software**: your Node.js app (and often Nginx in front of it), running on that OS
+
+You'll do exactly this in Season 3: [Chapter S3 01: Lanching an AWS Instance and Deploying frontend](../Chapter%20S3%2001%20Lanching%20an%20AWS%20Instance%20and%20Deploying%20frontend/README.md).
+
+---
+
+## How a request finds your program
+
+### IP addresses
+
+Every device on a network has an **IP address**, like a postal address: for example `142.250.183.14` (IPv4) or `2404:6800:4009::200e` (IPv6). Your own machine is always reachable from itself at **`127.0.0.1`**, also known as **`localhost`**.
+
+People don't type IP addresses; they type names like `google.com`. **DNS** (Domain Name System) translates names into IP addresses. You'll set up DNS for your own domain in [Chapter S3 03: Adding a custom Domain name](../Chapter%20S3%2003%20Adding%20a%20custom%20Domain%20name/README.md).
+
+### Ports
+
+One machine can run many server programs at once: a web server, a database, an SSH server... The IP address gets the request to the **machine**; the **port** gets it to the right **program**.
+
+Think of an apartment building: the IP address is the **building's address**, and the port is the **flat number**.
+
+- A port is a number from **0 to 65535** (it's stored in 16 bits), so it can have 1 to 5 digits.
+- Each port can be used by **one** program at a time. Starting a second server on a busy port fails with `EADDRINUSE`.
+- Some ports have standard uses:
+
+| Port | Used for |
+|---|---|
+| 22 | SSH (remote login) |
+| 80 | HTTP |
+| 443 | HTTPS |
+| 3000, 5000, 7777, 8080 | common choices for development servers |
+| 5173 | Vite dev server (you'll use it in [Chapter S2 15: DevTinder UI - Part 1](../Chapter%20S2%2015%20DevTinder%20UI%20-%20Part%201/README.md)) |
+| 27017 | MongoDB |
+
+- Ports **below 1024** are **privileged**: on Linux and macOS, a normal user can't listen on them without `sudo`. That's why development servers use ports like 3000.
 
 > [!WARNING]
-> **Correction: a port is not a 4-digit number**
+> The original course example uses port **999**. On Linux and macOS, `server.listen(999)` fails with **`Error: listen EACCES: permission denied`**, because 999 is below 1024. Use a port like **3000** or **7777** instead. (On Windows it works, which is why the lecture didn't hit the problem.)
 >
-> A port is a **16-bit number from 0 to 65535**, so it can have 1 to 5 digits (`80`, `443`, `3000`, `27017`, `65535`). Ports **below 1024** are *privileged*: on Linux and macOS a normal user can't listen on them without `sudo`. That matters for the example below, which uses port `999`: on Linux or macOS `server.listen(999)` fails with `Error: listen EACCES: permission denied`. Use a port like `3000` or `7777` for local development.
->
-> Also, one Node.js **process** can run several servers on different ports. They don't have to be separate applications.
+> The same example also responds **twice** for `/getSecretData` (there's no `return` after the first `res.end`). On Node.js 22 that request gets its answer, but then the server **crashes** with `ERR_STREAM_WRITE_AFTER_END`, and the next request finds nothing listening. The routing example below fixes both problems.
 
+So `http://localhost:7777/api/user` means: *machine* `localhost`, *program* listening on port `7777`, *path* `/api/user`.
 
- For example, suppose an HTTP server with IP address `102.209.1.3`is running on port `3000` . This combination of IP address and port number (`102.209.1.3:3000` ) indicates which specific HTTP server the request should be routed to.
+### Sockets and TCP
 
- Essentially, this means thereʼs a single computer (the server) that can run multiple applications, each with its internal servers. The port number determines which application or server the request is directed to.
+To talk, a client and a server open a **connection**. Almost all web traffic uses **TCP** (Transmission Control Protocol), which guarantees that data arrives complete and in order.
 
- ##  Socket vs WebSockets
- When a user makes a request to a website, a socket connection is established between the client and the server. This connection is typically used for a single request-response cycle: the client sends a request, the server processes it, sends back the response, and then the socket is closed. This process involves opening a new connection for each request.
+- Each end of a connection is a **socket**: one on the client, one on the server.
+- Opening a TCP connection takes a short **handshake** (three messages back and forth), plus a **TLS handshake** for HTTPS, to set up encryption.
+- Once open, data can flow both ways.
 
-On the other hand, WebSockets introduce a more efficient method by allowing the connection to remain open. This means that after the initial connection is established, it stays active, allowing for continuous communication between the client and server. Both the client and server can send and receive data at any time without the need to re-establish the connection. This persistent connection is ideal for real-time applications, where continuous interaction is required, such as in chat applications, online gaming, or live updates.
+### Keep-alive: connections are reused
 
-## Creating a Server
+In very old HTTP (**HTTP/1.0**), the browser opened a new connection for every request and closed it afterwards. That's slow: every image, script and stylesheet paid the handshake cost again.
 
- `localhost:999`
+Since **HTTP/1.1**, connections are **kept alive** by default: the browser opens a connection once and sends many requests over it. You can see it in Node.js's response headers: `Connection: keep-alive`. **HTTP/2** goes further and runs many requests **at the same time** over one connection.
+
+### WebSockets
+
+HTTP is **request → response**: the server can only answer; it can't start a conversation. For apps where the **server needs to push** data at any moment (chat messages, live scores, notifications), there's the **WebSocket** protocol:
+
+| | HTTP | WebSocket |
+|---|---|---|
+| Who starts a message | only the client asks; the server answers | **either side**, at any time |
+| Connection | request/response, usually reused (keep-alive) | one long-lived connection, kept open on purpose |
+| Typical use | web pages, REST APIs | chat, live dashboards, multiplayer games |
+| Starts with | `http://` / `https://` | `ws://` / `wss://` (begins as an HTTP request, then "upgrades") |
+
+---
+
+## What's inside an HTTP request and response
+
+HTTP messages are plain text with a fixed structure.
+
+A **request**:
 
 ```
+GET /api/user?id=42 HTTP/1.1          ← method, path (+ query string), version
+Host: localhost:7777                  ← headers: extra information
+Accept: application/json
+Cookie: token=eyJhbGci...
+
+                                      ← blank line, then an optional body (for POST/PUT/PATCH)
+```
+
+A **response**:
+
+```
+HTTP/1.1 200 OK                       ← version, status code, status text
+Content-Type: application/json        ← headers
+Connection: keep-alive
+
+{"name":"Akshay","city":"Dehradun"}   ← body
+```
+
+The key parts:
+
+- **Method**: what you want to do: `GET` (read), `POST` (create), `PUT`/`PATCH` (update), `DELETE`. Season 2 covers them in [Chapter S2 04: Routing and Request handlers](../Chapter%20S2%2004%20Routing%20and%20Request%20handlers/README.md).
+- **Path**: which resource: `/api/user`.
+- **Headers**: metadata, like `Content-Type` (format of the body) or `Cookie`.
+- **Body**: the data itself (JSON, HTML, a file...).
+- **Status code**: the result: `200` OK, `404` Not Found, `500` Server Error... (full list in [Chapter S2 05: Middlewares and Error Handlers](../Chapter%20S2%2005%20Middlewares%20and%20Error%20Handlers/README.md)).
+
+---
+
+## Building a server with the `http` module
+
+### The smallest possible server
+
+```javascript
+// server.js
 const http = require("node:http");
-const port = 999;
-const server = http.createServer(function (req, res) {
-    res.end("server Created")
-})
-server.listen(port, () => {
-    console.log("Server running on port " + port)
-})
 
-```
- Now, I want to handle different responses for the URL 
+const PORT = 7777;
 
-> [!WARNING]
-> **Mismatch in this example**
->
-> The text says `localhost:3000/getsecretdata`, but the code listens on port **999** and checks for `/getSecretData`. URL paths are **case-sensitive**, so `/getsecretdata` would **not** match. Use the same port and the exact path in both places.
+const server = http.createServer((req, res) => {
+  res.end("Namaste from Node.js!");
+});
 
-`localhost:3000/getsecretdata`
-
-```
-const http = require("node:http");
-const port = 999;
-const server = http.createServer(function (req, res) {
-    if (req.url === "/getSecretData") {
-        res.end("You are a human and the the secret so chill")
-    }
-    res.end("server Created")
-})
-
-server.listen(port, () => {
-    console.log("Server running on port " + port)
-})
-
+server.listen(PORT, () => {
+  console.log(`Server running at http://localhost:${PORT}`);
+});
 ```
 
+Run `node server.js` and open `http://localhost:7777` in your browser.
 
-> [!CAUTION]
-> **Bug: missing `return` means `res.end()` runs twice**
->
-> When the URL matches, the code calls `res.end("You are a human...")`, then keeps going and calls `res.end("server Created")` again. Node ignores the second call, but this pattern breaks as soon as there is code that writes headers or body (`Error [ERR_STREAM_WRITE_AFTER_END]`). Always `return` after sending a response:
+- `http.createServer(callback)` creates a server. The **callback runs once for every incoming request**.
+- `req` (**request**) describes what the client asked for: `req.method`, `req.url`, `req.headers`.
+- `res` (**response**) is how you answer: `res.writeHead()`, `res.write()`, `res.end()`.
+- `server.listen(PORT)` asks the operating system to send this port's connections to your program. The process now **keeps running** (the event loop has a server to watch: [Chapter 09: libuv & event loop](../Chapter%2009%20-%20libuv%20%26%20event%20loop/README.md)). Stop it with `Ctrl + C`.
+
+### Handling different URLs (routing)
+
+**Routing** means sending different requests to different code, based on the method and the path:
 
 ```javascript
 const http = require("node:http");
-const port = 3000; // not 999: ports below 1024 need admin rights
 
 const server = http.createServer((req, res) => {
-  if (req.url === "/getSecretData") {
-    return res.end("You are a human and the secret so chill");
+  if (req.method === "GET" && req.url === "/") {
+    res.writeHead(200, { "Content-Type": "text/plain" });
+    return res.end("Namaste from Node.js!");
   }
-  res.end("server Created");
+
+  if (req.method === "GET" && req.url === "/getSecretData") {
+    res.writeHead(200, { "Content-Type": "text/plain" });
+    return res.end("You are a human and the secret is safe. Chill.");
+  }
+
+  if (req.method === "GET" && req.url === "/api/user") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ name: "Akshay", city: "Dehradun" }));
+  }
+
+  res.writeHead(404, { "Content-Type": "text/plain" });
+  res.end("Page not found");
 });
 
-server.listen(port, () => console.log("Server running on port " + port));
+server.listen(7777, () => console.log("Server running on port 7777"));
 ```
 
-### One request, end to end
+Some details that matter:
+
+- **`return res.end(...)`**: the `return` stops the function. Without it, the code keeps going and calls `res.end` a **second** time. On current Node.js versions, ending a response twice with data emits **`ERR_STREAM_WRITE_AFTER_END`**, and since nothing handles that error, **the whole server crashes**. (Setting headers after the response has been sent throws `ERR_HTTP_HEADERS_SENT`.) Always `return` after responding.
+- **Paths are case-sensitive**: `/getSecretData` and `/getsecretdata` are different URLs.
+- **`req.url` includes the query string**: a request to `/api/user?id=42` has `req.url === "/api/user?id=42"`, so the check above wouldn't match. You'd have to parse it with `new URL(req.url, "http://localhost")`.
+- **JSON** must be turned into a string (`JSON.stringify`), with the `Content-Type: application/json` header so the client knows how to read it.
 
 ```mermaid
 sequenceDiagram
@@ -145,4 +219,103 @@ sequenceDiagram
 
 </details>
 
-`We use Express to create a server. Express is a framework built on top of Node.js that makes our lives easier`.
+---
+
+## Why we use Express
+
+Look at what's missing from the server above: parsing query strings, reading a JSON **body** from a POST request (it arrives in chunks you must collect yourself), URL parameters like `/user/:id`, error handling, cookies... You'd have to write all of it, and the `if` chain gets long fast.
+
+**Express** is a small framework built on top of the `http` module that does this for you:
+
+```javascript
+const express = require("express");
+const app = express();
+
+app.get("/api/user", (req, res) => {
+  res.json({ name: "Akshay", city: "Dehradun" }); // sets Content-Type for you
+});
+
+app.listen(7777, () => console.log("Server running on port 7777"));
+```
+
+Under the hood, Express still calls `http.createServer`. Everything you learned in this chapter still applies. You'll set up Express in [Chapter S2 03: Creating our Express server](../Chapter%20S2%2003%20Creating%20our%20Express%20server/README.md).
+
+---
+
+## Common mistakes
+
+- **Port already in use** (`EADDRINUSE`): another program (often your own server, still running in another terminal) is using it. Stop it, or pick another port.
+- **Privileged ports** (`EACCES`) below 1024 on Linux/macOS.
+- **Forgetting `return`** after `res.end()`, so the code runs on and responds twice, which crashes the server.
+- **Never calling `res.end()`**: the browser keeps loading forever (until it times out).
+- **Sending objects directly**: `res.end({ a: 1 })` throws; use `JSON.stringify`.
+
+---
+
+## Key takeaways
+
+- A server is **hardware** (a machine) or **software** (a program that answers requests); deploying needs both, plus an OS.
+- The **IP address** finds the machine, the **port** (0–65535) finds the program. Ports below 1024 are privileged.
+- Clients and servers talk over **TCP** connections (**sockets**). HTTP/1.1 **keeps connections alive** and reuses them.
+- **WebSockets** keep a connection open so the **server can push** messages.
+- An HTTP request has a **method, path, headers and body**; a response has a **status code, headers and body**.
+- `http.createServer` runs your callback for every request. Always **return after responding**.
+
+---
+
+## Interview questions
+
+<details>
+<summary><b>Q1.</b> What happens when you type a URL in the browser and press Enter?</summary>
+
+1. The browser finds the server's IP address via **DNS**. 2. It opens a **TCP** connection to that IP and port (443 for HTTPS) and performs a **TLS** handshake. 3. It sends an **HTTP request** (method, path, headers). 4. The server processes it and sends an **HTTP response** (status, headers, body). 5. The browser renders the HTML and fetches other resources (CSS, JS, images), reusing the connection. Interviewers like this question because it touches every layer.
+
+</details>
+
+<details>
+<summary><b>Q2.</b> What is the difference between an IP address and a port?</summary>
+
+The **IP address** identifies a **machine** on the network. The **port** (0–65535) identifies a specific **program** on that machine. Together (`IP:port`) they define where a connection goes, for example `127.0.0.1:3000`.
+
+</details>
+
+<details>
+<summary><b>Q3.</b> What is the difference between HTTP and WebSockets?</summary>
+
+HTTP is **request–response**: the client always asks and the server answers. WebSocket is a **persistent, two-way** connection where **either side** can send messages at any time, which is ideal for chat and live updates. A WebSocket connection starts as an HTTP request that is "upgraded".
+
+</details>
+
+<details>
+<summary><b>Q4.</b> What is the difference between HTTP and HTTPS?</summary>
+
+HTTPS is HTTP over **TLS**: the connection is **encrypted** and the server proves its identity with a **certificate**. Nobody in between (public Wi-Fi, ISPs) can read or change the data. HTTPS uses port **443** by default; HTTP uses **80**. You'll set up HTTPS in [Chapter S3 03: Adding a custom Domain name](../Chapter%20S3%2003%20Adding%20a%20custom%20Domain%20name/README.md).
+
+</details>
+
+<details>
+<summary><b>Q5.</b> What is HTTP keep-alive?</summary>
+
+Keep-alive means the TCP connection stays open after a response, so the next requests reuse it instead of doing a new handshake each time. It's the default in HTTP/1.1, and Node.js sends `Connection: keep-alive` automatically. It makes pages load faster.
+
+</details>
+
+<details>
+<summary><b>Q6.</b> What are <code>req</code> and <code>res</code> in <code>http.createServer((req, res) =&gt; {})</code>?</summary>
+
+`req` is an `IncomingMessage` object describing the request (method, URL, headers; the body arrives as a **stream**). `res` is a `ServerResponse` object used to build the reply: `res.writeHead(status, headers)`, `res.write(chunk)` and `res.end(data)`, which finishes the response.
+
+</details>
+
+<details>
+<summary><b>Q7.</b> What are TCP and UDP?</summary>
+
+Both are transport protocols. **TCP** is connection-based and **reliable**: data arrives complete and in order, with retransmission of lost packets. It's used for HTTP, databases and email. **UDP** sends packets without a connection or delivery guarantee, but with less overhead. It's used for video calls, games and DNS, where speed matters more than a lost packet.
+
+</details>
+
+---
+
+## What's next
+
+Most servers need to **store** data somewhere: users, posts, messages. In [Chapter 12: Databases SQL and NoSQL](../Chapter%2012%20-%20Databases%20%20SQL%20and%20NoSQL/README.md) you'll get an overview of the different kinds of databases, and why DevTinder uses MongoDB.

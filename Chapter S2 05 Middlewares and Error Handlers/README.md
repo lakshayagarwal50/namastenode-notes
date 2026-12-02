@@ -1,289 +1,157 @@
-# DevTinder Project - Learning Notes
+# Chapter S2 05: Middlewares and Error Handlers
 
-## Code Demonstration Link
-
-* [DevTinder Backend Repository](https://github.com/akshadjaiswal/devTinder-backend)
-
-## Middlewares and Error Handlers in Express
-
-## Route Handlers in Express
-
-
-### Overview
-In Express, route handlers are functions that handle requests to a specific endpoint. You can use multiple route handlers for a single route, control the flow with `next`, and even wrap handlers into arrays for better modularity.
-
-### 1. Multiple Route Handlers
-- Express allows defining multiple route handlers for a single route. Each handler can execute different logic or perform different tasks before sending a response.
-- Example:
-  ```javascript
-  app.get('/example', (req, res, next) => {
-    console.log('First handler');
-    next(); // Pass control to the next handler
-  }, (req, res) => {
-    res.send('Second handler');
-  });
-  ```
-- In the above example:
- - The first handler logs a message and then calls next().
- - The second handler sends a response after the first one completes
-
-## Understanding `next` and `next()` in Express
-
-### Overview
-In Express, `next` is a callback function that allows you to control the flow of middleware functions and route handlers. It helps in moving the request to the next middleware or route handler in the stack.
-
-### 1. What is `next`?
-- `next` is a function provided by Express, used to pass control to the next middleware function or route handler.
-- It must be called within a middleware function for the request to proceed further.
-- If not called, the request will be left hanging, and the server won't send a response.
+**Middleware** is the single most important idea in Express. Logging, reading JSON bodies, checking who's logged in, handling errors: all of it is middleware. This chapter explains how a request flows through middleware, how `next()` works, how to handle errors properly, and what every common HTTP status code means.
 
 > [!NOTE]
-> **Clarification: only if the middleware also doesn't respond**
+> **In this chapter you'll learn**
+> - what middleware is, and how `next()` passes a request along
+> - application-level, router-level, built-in, third-party and error-handling middleware
+> - how to write an **auth middleware** that protects routes
+> - `app.use()` vs `app.all()`
+> - how **error-handling middleware** works, and how async errors differ in Express 4 and 5
+> - the HTTP **status codes** you'll use every day
 >
-> A middleware must do **one** of two things: call `next()` **or** send a response (`res.send`, `res.json`, `res.end`...). The request hangs only when it does **neither**. And never do **both**: sending a response and then calling `next()` leads to `Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client` when a later handler responds again.
+> **Before you start:** read [Chapter S2 04: Routing and Request handlers](../Chapter%20S2%2004%20Routing%20and%20Request%20handlers/README.md). Code: [DevTinder backend repository](https://github.com/akshadjaiswal/devTinder-backend).
 
+---
 
-### 2. How to Use `next()`
-- **Basic Usage**:
-  ```javascript
-  app.get('/example', (req, res, next) => {
-    console.log('First handler');
-    next(); // Passes control to the next middleware function or route handler
-  }, (req, res) => {
-    res.send('Second handler');
-  });
-  ```
+## What is middleware?
 
-- In the above example:
- - The first function logs a message and then calls next() to proceed to the next handler.
- - The second function sends a response after the first handler completes
+A **middleware** is a function that runs **between** the request arriving and the response being sent. It gets three arguments:
 
-### 3.  Using `next()` to Skip Route Handlers in Express
-
-In Express, you can use the `next()` function to pass control to the next middleware function or route handler. By passing the string `'route'` as an argument to `next()`, you can skip the remaining route handlers for a particular route.
-
-### **How to Use `next('route')` to Skip Handlers**
-- When `next('route')` is called, Express will skip the remaining handlers for the current route and move on to the next matching route handler.
-- This is useful when certain conditions are met, and you want to bypass specific middleware or handlers.
-
-- **Basic Usage**:
 ```javascript
-app.get('/skip', (req, res, next) => {
-  console.log('This handler will be skipped');
-  next('route'); // Skips to the next matching route handler
+function myMiddleware(req, res, next) {
+  // 1. look at or change req / res
+  // 2. then EITHER send a response, OR call next() to continue
+}
+```
+
+Think of **airport security**. Before you reach the gate (the route handler), you pass through several checkpoints in order: ticket check, ID check, baggage scan. Each checkpoint either **lets you through** (`next()`) or **stops you** (sends a response, like "401 Unauthorized"). The gate never sees passengers who were stopped.
+
+A middleware can:
+
+- run any code (log the request, measure time)
+- **change** `req` or `res` (add `req.user` after checking a token)
+- **end** the request by sending a response
+- call **`next()`** to pass control to the next middleware or route handler
+
+Route handlers are middleware too: they're simply the last function in the chain, the one that sends the response.
+
+---
+
+## How `next()` works
+
+```javascript
+app.get(
+  "/user",
+  (req, res, next) => {
+    console.log("Handler 1");
+    next();                                  // go to the next function
+  },
+  (req, res, next) => {
+    console.log("Handler 2");
+    res.send("Response from handler 2");     // send the response: the chain ends here
+  }
+);
+```
+
+Express keeps all the matching middleware and handlers in a **stack**, in the order you registered them. It runs the first one and moves to the next one **only when `next()` is called**. Nothing runs automatically.
+
+Every middleware must do **exactly one** of two things:
+
+| What it does | Result |
+|---|---|
+| calls `next()` | the request continues down the chain |
+| sends a response (`res.send`, `res.json`, `res.status(...).send`) | the chain stops; the client gets the response |
+| **neither** | ❌ the request **hangs**: the client waits until it times out |
+| **both** | ❌ a later handler tries to respond again: `Error [ERR_HTTP_HEADERS_SENT]: Cannot set headers after they are sent to the client` |
+
+```javascript
+// ❌ Responds AND calls next()
+app.get("/user", (req, res, next) => {
+  res.send("Response 1");
+  next();
 }, (req, res) => {
-  res.send('You will not see this response because the handler is skipped');
-});
-
-// Next matching route handler
-app.get('/skip', (req, res) => {
-  res.send('Skipped to this route handler');
+  res.send("Response 2");   // ERR_HTTP_HEADERS_SENT
 });
 ```
-- Here, the second handler will be skipped, and the request will be passed directly to the third handler.
 
-> [!NOTE]
-> **Two details about `next('route')`**
->
-> - The log message in the first handler is misleading: that handler **does run** (it prints *"This handler will be skipped"*). It is the **second** handler in the same route that gets skipped.
-> - `next('route')` only works in `app.get()`, `app.post()`, `router.get()` and the like. In `app.use()` / `router.use()` it behaves like a plain `next()`.
+### Skipping the rest of a route: `next("route")`
 
+Calling `next("route")` skips the remaining handlers **of the current route** and jumps to the next route that matches:
 
-## Middlewares in Express.js
-
-### 1. What is Middleware?
-- **Middleware** is a function that has access to the request (`req`), response (`res`), and the next middleware function in the request-response cycle.
-- Middleware functions can:
-  - Execute any code.
-  - Modify the request and response objects.
-  - End the request-response cycle by sending a response.
-  - Call the next middleware function in the stack using `next()`.
-
-### 2. Why Do We Need Middleware?
-- **Modularity**: Middleware helps in separating concerns like authentication, logging, validation, etc., into reusable functions.
-- **Pre-processing**: Middleware can be used to modify or check the request before it reaches the route handler.
-- **Error Handling**: Middleware is essential for catching errors and handling them gracefully without stopping the application.
-- **Authorization/Authentication**: Middleware ensures that only authorized users can access certain routes.
-- **Request Logging**: Middleware can log request details for monitoring or debugging.
-
-### 3. How Express.js Handles Middlewares Behind the Scenes
-- When an HTTP request is received, Express executes all middleware functions in the order they are defined.
-- Each middleware function can:
-  - **Pass control** to the next middleware by calling `next()`.
-  - **End the request-response cycle** by sending a response.
-- Middleware functions are executed sequentially unless `next()` is invoked, which passes control to the next middleware or route handler.
-
-> [!WARNING]
-> **Correction: this sentence is backwards**
->
-> Express does **not** run all middlewares automatically. It runs the **first** matching one and moves to the next **only when `next()` is called**. Correct version: *"Middleware functions run one after another, and each one passes control onward by calling `next()`."*
-
-- Behind the scenes, Express creates a **middleware stack** and processes it in order. If `next()` is not called, the request gets stuck and no further processing occurs.
-
-### Example of Middleware Flow
 ```javascript
-const express = require('express');
-const app = express();
+app.get("/skip", (req, res, next) => {
+  console.log("Handler A runs");
+  next("route");                              // skip handler B
+}, (req, res) => {
+  res.send("Handler B (skipped)");
+});
 
-// Middleware 1: Request Logger
+app.get("/skip", (req, res) => {
+  res.send("Next matching route");            // this one answers
+});
+```
+
+`next("route")` only works in `app.get/post/...` and `router.get/post/...`, not in `app.use()`.
+
+---
+
+## Types of middleware
+
+| Type | How it's added | Example |
+|---|---|---|
+| **Application-level** | `app.use(fn)` or `app.use("/path", fn)` | a logger for every request |
+| **Route-level** | as extra arguments to one route | `app.get("/profile", userAuth, handler)` |
+| **Router-level** | `router.use(fn)` on an `express.Router()` | middleware for one group of routes ([Chapter S2 11: Diving into the APIs and Express router](../Chapter%20S2%2011%20Diving%20into%20the%20APIs%20and%20Express%20router/README.md)) |
+| **Built-in** | comes with Express | `express.json()`, `express.static("public")` |
+| **Third-party** | installed from npm | `cookie-parser` ([Chapter S2 10: Authentication, JWT & Cookies](../Chapter%20S2%2010%20Authentication%2C%20JWT%20%26%20Cookies/README.md)), `cors` ([Chapter S2 16: DevTinder UI - Part 2](../Chapter%20S2%2016%20DevTinder%20UI%20-%20Part%202/README.md)) |
+| **Error-handling** | four parameters `(err, req, res, next)` | the global error handler below |
+
+### A logger for every request
+
+```javascript
 app.use((req, res, next) => {
-  console.log(`${req.method} ${req.url}`);
-  next(); // Pass control to the next middleware
-});
-```
-```javascript
-// Middleware 2: Authorization Check
-//Handle user authentication for all admin routes using middlewares
-app.use("/admin", (req, res, next) => {
-    const token = "999";
-    const isAuthorizedAdmin = token === "999";
-    if (!isAuthorizedAdmin) {
-        res.status(401).send("Unauthorized Admin")
-    } else {
-        next();
-    }
-})
-app.get("/admin/getAllData", (req, res) => {
-    res.send("All data Generated")
-})
-app.get("/admin/deleteData", (req, res) => {
-    res.send("Data Deleted")
-})
-app.listen(3000, () => console.log('Server is running on port 3000'));
-```
-## HTTP Status Codes
-
-HTTP status codes are standard response codes returned by web servers to indicate the result of a client's HTTP request. These codes help both the client and server understand what happened with the request and whether it was successful or encountered an error.
-
-### Categories of HTTP Status Codes:
-- **1xx Informational**: The request was received, and the process is continuing.
-- **2xx Success**: The request was successfully received, understood, and accepted.
-- **3xx Redirection**: Further action is required to complete the request.
-- **4xx Client Error**: The request contains bad syntax or cannot be fulfilled.
-- **5xx Server Error**: The server failed to fulfill a valid request.
-
----
-
-### Common HTTP Status Codes
-
-#### **1xx Informational**
-- **100 Continue**: The server has received the request headers, and the client should proceed to send the request body.
-
-#### **2xx Success**
-- **200 OK**: The request was successful, and the server responded with the requested data.
-- **201 Created**: The request was successful, and a new resource was created.
-- **204 No Content**: The request was successful, but there is no content to send in the response.
-
-#### **3xx Redirection**
-- **301 Moved Permanently**: The resource has been permanently moved to a new URL. All future requests should use the new URL.
-- **302 Found**: The resource has been temporarily moved to a different URL, but future requests should still use the original URL.
-- **304 Not Modified**: The resource has not been modified since the last request, so the client can use the cached version.
-
-#### **4xx Client Error**
-- **400 Bad Request**: The server could not understand the request due to invalid syntax.
-- **401 Unauthorized**: The client must authenticate itself to get the requested response.
-- **403 Forbidden**: The client does not have permission to access the requested resource.
-- **404 Not Found**: The server cannot find the requested resource. This usually occurs when the URL is incorrect.
-
-#### **5xx Server Error**
-- **500 Internal Server Error**: The server encountered an unexpected condition that prevented it from fulfilling the request.
-- **502 Bad Gateway**: The server, acting as a gateway, received an invalid response from the upstream server.
-- **503 Service Unavailable**: The server is currently unavailable, usually due to being overloaded or down for maintenance.
-
----
-
-### How to Use HTTP Status Codes in Express.js
-In Express, you can send status codes using `res.status()` followed by the appropriate code:
-```javascript
-app.get('/example', (req, res) => {
-  res.status(200).send('Success');
-});
-
-app.get('/error', (req, res) => {
-  res.status(404).send('Not Found');
-});
-```
-
-## Difference Between `app.use()` and `app.all()` in Express.js
-
-
-| Feature             | `app.use()`                                | `app.all()`                                  |
-|---------------------|--------------------------------------------|----------------------------------------------|
-| **Purpose**          | Mounts middleware functions or sub-routers to all or specific routes | Matches all HTTP methods (GET, POST, PUT, DELETE, etc.) on a specific route |
-| **Path Requirement** | Can be used with or without a path         | Requires a specific path                     |
-| **Applies to**       | All HTTP methods by default                | All HTTP methods but only for the defined path |
-| **Common Use Case**  | Applying middleware logic across multiple routes or specific paths | Handling all HTTP methods (GET, POST, etc.) on one route |
-| **Functionality**    | Middleware is invoked sequentially until the next middleware or route handler is reached | Executes for any HTTP method (GET, POST, PUT, etc.) on the specified path |
-
----
-
-
-> [!IMPORTANT]
-> **The difference the table misses: prefix matching**
->
-> | Request | `app.use('/user', fn)` | `app.all('/user', fn)` |
-> |---|---|---|
-> | `GET /user` | runs | runs |
-> | `POST /user` | runs | runs |
-> | `GET /user/42/photos` | **runs** (path starts with `/user`) | does **not** run (exact path only) |
->
-> Also, inside `app.use('/user', fn)`, `req.url` has the `/user` part **stripped** (`/42/photos`), while `req.originalUrl` keeps the full path.
-
-## Examples
-
-### 1. `app.use()` Example
-```javascript
-// Middleware applied to all routes
-app.use((req, res, next) => {
-  console.log('Request received');
-  next();
-});
-
-// Middleware applied to a specific path
-app.use('/user', (req, res, next) => {
-  console.log('User path accessed');
+  console.log(`${new Date().toISOString()} ${req.method} ${req.url}`);
   next();
 });
 ```
-### 2. `app.all()` Example
+
+Because it's registered **first** with no path, it runs for every request.
+
+### Protecting routes: an auth middleware
+
+The course's first real middleware checks whether the caller is an admin. Here's the idea with a hardcoded token (in [Chapter S2 10: Authentication, JWT & Cookies](../Chapter%20S2%2010%20Authentication%2C%20JWT%20%26%20Cookies/README.md) you'll replace this with real JWT verification):
+
 ```javascript
-// Match all HTTP methods on '/about' route
-app.all('/about', (req, res) => {
-  res.send('This route handles all HTTP methods');
+// middlewares/auth.js
+const adminAuth = (req, res, next) => {
+  const token = "xyz";                     // pretend we read this from the request
+  const isAdmin = token === "xyz";
+  if (!isAdmin) {
+    return res.status(401).send("Unauthorized");   // stop here
+  }
+  next();                                          // allowed: continue
+};
+
+module.exports = { adminAuth };
+```
+
+```javascript
+// app.js
+const { adminAuth } = require("./middlewares/auth");
+
+app.use("/admin", adminAuth);       // runs for EVERY /admin/... route
+
+app.get("/admin/getAllData", (req, res) => res.send("All data"));
+app.delete("/admin/deleteUser", (req, res) => res.send("User deleted"));
+
+app.get("/user/data", userAuth, (req, res) => {   // route-level: just this one route
+  res.send("User data");
 });
 ```
 
-## Error-Handling Middleware in Express.js
-
-Error-handling middleware in Express is used to catch and manage errors that occur during the processing of requests. It allows the application to respond with appropriate error messages and status codes.
-
-### Defining Error-Handling Middleware
-- Error-handling middleware is defined with **four** parameters: `(err, req, res, next)`.
-- Express identifies it as an error handler because it includes the `err` parameter as the first argument.
-
-> [!WARNING]
-> **Correction: Express looks at the number of parameters, not the name**
->
-> Express checks the function's **arity** (`fn.length === 4`). The name `err` doesn't matter, and the position alone isn't enough: if you write `(err, req, res)` with only **three** parameters, Express treats it as a **normal** middleware and your error handler never runs. Always declare all four, even if you don't use `next`. Also register it **after** all routes.
->
-> **How errors reach it:**
->
-> - `throw` inside a **sync** handler: caught automatically.
-> - Calling `next(err)`: always works.
-> - A rejected Promise / `throw` inside an **async** handler: caught automatically in **Express 5**; in **Express 4** it is *not* caught (the request hangs and Node logs an unhandled rejection) unless you wrap it in `try/catch` and call `next(err)`.
-
-
-### Example of Error-Handling Middleware
-```javascript
-// Define error-handling middleware
-app.use((err, req, res, next) => {
-  console.error(err.stack); // Log the error details
-  res.status(500).send('Something went wrong!'); // Send a 500 Internal Server Error response
-});
-```
-
-
-## Request flow through middlewares
+Writing the check **once** as middleware, instead of copying it into every route, is the whole point.
 
 ```mermaid
 flowchart LR
@@ -309,3 +177,206 @@ flowchart LR
 7. **Error handler.** Logs the error and sends a friendly `500` response instead of crashing or leaking a stack trace.
 
 </details>
+
+---
+
+## `app.use()` vs `app.all()`
+
+Both run for **every HTTP method**. The difference is **path matching**:
+
+| Request | `app.use("/user", fn)` | `app.all("/user", fn)` |
+|---|---|---|
+| `GET /user` | runs | runs |
+| `POST /user` | runs | runs |
+| `GET /user/42/photos` | **runs** (starts with `/user`) | does **not** run (exact path only) |
+| `GET /users` | does not run (`/users` isn't the segment `/user`) | does not run |
+
+Also, inside `app.use("/user", fn)`, Express **strips** the mount path: `req.url` is `/42/photos`, while `req.originalUrl` keeps the full `/user/42/photos`.
+
+Use `app.use` for **middleware** and for mounting routers; use `app.all` when one exact route should accept every method.
+
+---
+
+## Error handling
+
+### Error-handling middleware
+
+An **error-handling middleware** has **four** parameters:
+
+```javascript
+app.use((err, req, res, next) => {
+  console.error(err);                                   // log the details for yourself
+  res.status(500).send("Something went wrong");         // send a safe message to the client
+});
+```
+
+- Express recognises it by the **number of parameters** (four). The name `err` doesn't matter, but the count does. If you write `(err, req, res)` with only three, Express treats it as a **normal** middleware and your error handler **never runs** (we tested this: Express skips it and uses the next four-parameter handler).
+- Register it **after** all routes, at the very bottom, so errors from everything above reach it.
+- When an error happens, Express **skips all normal middleware** and jumps straight to the next error handler.
+
+### How errors reach the error handler
+
+| How the error happens | Express 4 | Express 5 |
+|---|---|---|
+| `throw` in a **synchronous** handler | caught ✅ | caught ✅ |
+| `next(err)` | caught ✅ | caught ✅ |
+| `throw` / rejected Promise in an **`async`** handler | ❌ **not caught**: the request hangs and Node logs an `unhandledRejection` | caught ✅ |
+
+We tested this table on Express 4.22 and Express 5.3. On Express 4, wrap async code yourself:
+
+```javascript
+app.get("/getUserData", async (req, res, next) => {
+  try {
+    const user = await User.findOne({ emailId: req.query.emailId });
+    res.send(user);
+  } catch (err) {
+    next(err);                     // hand the error to the error handler
+  }
+});
+```
+
+In Season 2 you'll also see `try/catch` blocks that **send the error response themselves** (`res.status(400).send("ERROR: " + err.message)`). That works on both versions and keeps each route's error message specific.
+
+### A 404 handler for unknown routes
+
+If no route matches, Express sends a basic `Cannot GET /something` page. To send your own, add a normal middleware **after all routes** (and before the error handler):
+
+```javascript
+app.use((req, res) => {
+  res.status(404).json({ message: "Route not found" });
+});
+```
+
+> [!CAUTION]
+> Never send `err.stack` or raw database errors to the client in production. They reveal file paths, library versions and query details that help attackers. Log them on the server; send the user a short, safe message.
+
+---
+
+## HTTP status codes
+
+A **status code** is a three-digit number in every response that tells the client what happened. The first digit gives the category:
+
+| Range | Category | Meaning |
+|---|---|---|
+| **1xx** | Informational | request received, continuing (rarely seen directly) |
+| **2xx** | Success | it worked |
+| **3xx** | Redirection | look somewhere else |
+| **4xx** | Client error | **the request** is wrong |
+| **5xx** | Server error | **the server** failed |
+
+The ones you'll use most:
+
+| Code | Name | When to use it |
+|---|---|---|
+| **200** | OK | general success (GET, PATCH, login) |
+| **201** | Created | a new resource was created (signup, sending a request) |
+| **204** | No Content | success with no body (some deletes) |
+| **301** / **302** | Moved Permanently / Found | redirects: permanent vs temporary |
+| **304** | Not Modified | the client's cached copy is still valid |
+| **400** | Bad Request | invalid input: missing fields, wrong format, validation failed |
+| **401** | Unauthorized | **not logged in**: missing, invalid or expired token |
+| **403** | Forbidden | logged in, but **not allowed** to do this |
+| **404** | Not Found | the resource or route doesn't exist |
+| **409** | Conflict | the request conflicts with current data (duplicate email or connection request) |
+| **429** | Too Many Requests | rate limit exceeded |
+| **500** | Internal Server Error | an unexpected bug or crash on the server |
+| **502** | Bad Gateway | a proxy (like Nginx) got a bad response from the app behind it ([Chapter S3 02: Nginx and Backend Node App Development](../Chapter%20S3%2002%20Nginx%20and%20Backend%20Node%20App%20Development/README.md)) |
+| **503** | Service Unavailable | the server is overloaded or down for maintenance |
+
+The **401 vs 403** difference is a favourite interview question: **401 = "who are you?"**, **403 = "I know who you are, and you can't do this."**
+
+Setting a status in Express:
+
+```javascript
+res.status(201).json({ message: "User created" });
+res.status(400).send("Invalid email");
+res.sendStatus(204);   // status with its default text, no body
+```
+
+---
+
+## Common mistakes
+
+- **Forgetting `next()`** in a middleware that doesn't respond: the request hangs.
+- **Responding and calling `next()`**: `ERR_HTTP_HEADERS_SENT`.
+- **Error handler with three parameters**: it's never treated as an error handler.
+- **Error handler registered before the routes**: errors from routes below it never reach it.
+- **Unhandled errors in `async` handlers on Express 4**: requests hang.
+- **Always answering 200**, even for errors: the frontend can't tell success from failure.
+
+---
+
+## Key takeaways
+
+- **Middleware** = `(req, res, next)`: it runs in order, and must either **respond** or call **`next()`**, never both, never neither.
+- Middleware types: application, route, router, built-in (`express.json`), third-party, and error-handling.
+- Put shared logic like **auth checks** in middleware instead of repeating it in every route.
+- `app.use(path)` matches all methods **and sub-paths**; `app.all(path)` matches all methods on the **exact** path.
+- **Error handlers** have **four parameters** and go **last**. Express 5 catches async errors; Express 4 needs `try/catch` + `next(err)`.
+- Use the right **status codes**: 400 bad input, 401 not logged in, 403 not allowed, 404 not found, 500 server bug.
+
+---
+
+## Interview questions
+
+<details>
+<summary><b>Q1.</b> What is middleware in Express?</summary>
+
+Middleware is a function with the signature `(req, res, next)` that runs during the request–response cycle. It can execute code, modify `req` and `res`, end the cycle by sending a response, or pass control to the next middleware with `next()`. Express runs middleware in the order it's registered. Examples: `express.json()`, a logger, an authentication check.
+
+</details>
+
+<details>
+<summary><b>Q2.</b> What happens if a middleware neither calls <code>next()</code> nor sends a response?</summary>
+
+The request **hangs**. Express waits for the middleware to finish the request or pass it on, so the client keeps waiting until it times out. No later middleware or route runs.
+
+</details>
+
+<details>
+<summary><b>Q3.</b> How does Express know a middleware is an error handler?</summary>
+
+By its **arity**: it must declare exactly **four** parameters, `(err, req, res, next)`. Express checks the function's `length`. A function with three parameters is treated as normal middleware, even if the first one is named `err`. Error handlers are registered after all routes.
+
+</details>
+
+<details>
+<summary><b>Q4.</b> How do you handle errors in async route handlers?</summary>
+
+In **Express 5**, a rejected promise or `throw` inside an `async` handler is passed to the error handler automatically. In **Express 4**, it isn't: the request hangs. Wrap the code in `try/catch` and call `next(err)`, or use a small wrapper like `const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);`.
+
+</details>
+
+<details>
+<summary><b>Q5.</b> What is the difference between <code>app.use()</code> and <code>app.all()</code>?</summary>
+
+Both run for all HTTP methods. `app.use(path)` also matches every **sub-path** (`/user` matches `/user/42`) and strips the mount path from `req.url`, so it's used for middleware and routers. `app.all(path)` matches the **exact** path only, like a normal route.
+
+</details>
+
+<details>
+<summary><b>Q6.</b> What is the difference between status codes 401 and 403?</summary>
+
+**401 Unauthorized** means the client is **not authenticated**: no credentials, or invalid or expired ones. Logging in may fix it. **403 Forbidden** means the client **is authenticated but lacks permission** for this action; logging in again won't help.
+
+</details>
+
+<details>
+<summary><b>Q7.</b> What are the types of middleware in Express?</summary>
+
+**Application-level** (`app.use`), **router-level** (`router.use`), **route-level** (passed to a single route), **built-in** (`express.json`, `express.urlencoded`, `express.static`), **third-party** (`cors`, `cookie-parser`, `helmet`, `morgan`) and **error-handling** middleware (four parameters).
+
+</details>
+
+<details>
+<summary><b>Q8.</b> What does "Cannot set headers after they are sent to the client" mean?</summary>
+
+It's `ERR_HTTP_HEADERS_SENT`: the code tried to send a second response (or set a header) after the response was already sent. Common causes: calling `res.send` twice, responding **and** calling `next()`, or missing a `return` after an early `res.status(400).send(...)` inside an `if`.
+
+</details>
+
+---
+
+## What's next
+
+Your routes don't store anything yet. In [Chapter S2 06: Database, Schema, Models & Mongoose](../Chapter%20S2%2006%20Database%2C%20Schema%2C%20Models%20%26%20Mongoose/README.md) you'll connect the app to MongoDB with **Mongoose**, define a **schema** and **model** for users, and save your first document.

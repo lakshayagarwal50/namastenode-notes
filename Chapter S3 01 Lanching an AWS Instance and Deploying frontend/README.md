@@ -1,193 +1,181 @@
+# Chapter S3 01: Launching an AWS Instance and Deploying the Frontend
 
-# DevTinder - AWS EC2 Frontend Deployment 🚀  
+DevTinder works on `localhost`. Season 3 puts it on the internet. In this chapter you'll rent a server from **AWS**, connect to it over **SSH**, install Node.js and **Nginx**, and serve the React frontend to anyone with the server's address.
 
-## 📌 Code Demonstration Links  
-🔗 **Backend Repository:** [DevTinder Backend](https://github.com/akshadjaiswal/devTinder-backend)  
-🔗 **Frontend Repository:** [DevTinder Frontend](https://github.com/akshadjaiswal/devTinder-frontend)  
-
----
-
-## 📌 Overview  
-The goal is to **deploy the DevTinder frontend on an AWS EC2 instance**, making it publicly accessible. This deployment involves setting up a cloud server, installing necessary dependencies, building the frontend, and configuring Nginx as a web server.  
-
-This ensures the **DevTinder frontend is hosted on a secure, scalable cloud infrastructure**, optimizing performance and availability.  
-
----
-
-## ✅ Steps Completed  
-
-### **1️⃣ Setting Up AWS Console Account & EC2 Instance**  
-- Created an **AWS account** and completed the **sign-up process**.  
-- Logged into the **AWS Management Console** and navigated to the **EC2 service**.  
-- Selected **Launch Instance** and configured the **new instance**.  
-- Named the instance **DevTinder** and selected **Ubuntu** as the OS.  
-
-### **2️⃣ Configuring Key Pair for Secure Login**  
-- Created a **Key Pair** for secure authentication.  
-- Downloaded the **private key file** and stored it securely.  
-- Configured permissions to allow SSH login using the key pair.  
-
-### **3️⃣ Launching the EC2 Instance**  
-- Clicked **Launch Instance** to start the new server.  
-- Waited for the **instance state to change to "Running"**.  
-- Verified the instance health with **2/2 status checks passed**.  
-
-### **4️⃣ Connecting to the EC2 Instance via SSH**  
-- Opened a terminal and logged into the instance using the **private key**.  
-- Verified the connection and accessed the server successfully.  
-
-### **5️⃣ Installing Node.js on the Server**  
-- Checked the local development machine’s **Node.js version**.  
-- Installed the same version on the EC2 instance using **package manager**.  
-- Verified the installation to ensure Node.js and npm are working correctly.  
-
-### **6️⃣ Cloning DevTinder Repositories on the Server**  
-- Installed **Git** and cloned the **DevTinder Frontend & Backend** repositories.  
-- Navigated into the frontend project directory for further setup.  
-
-### **7️⃣ Installing Dependencies & Building the Frontend**  
-- Installed all required **npm packages** for the frontend project.  
-- Built the frontend project for **production use**.  
-- Verified that the **dist folder was generated** after the build process.  
-
-### **8️⃣ Installing & Configuring Nginx**  
-- Installed **Nginx**, a web server to serve the frontend files.  
-- Started the Nginx service and ensured it runs automatically on system reboot.  
-- Checked the **default Nginx page** to verify the server is active.  
-
-### **9️⃣ Deploying the Frontend on Nginx**  
-- Removed the default Nginx files and replaced them with the **built frontend files**.  
-- Copied the **dist folder contents** into the Nginx web directory.  
-- Restarted Nginx to apply the changes and ensure the frontend is being served correctly.  
-
-### **🔟 Enabling Port 80 for Public Access**  
-- Navigated to **AWS Security Groups** to configure inbound rules.  
-- Allowed **HTTP traffic on port 80** to make the frontend publicly accessible.  
-- Verified deployment by accessing the **public IP address of the instance**.  
-
----
-
-## 🖥️ Required Commands 
- 
-### **1️⃣ Connect to AWS EC2 via SSH**
-
-Ensure you have your AWS key pair (`your-key.pem`) and connect to your EC2 instance using the following command:
-
-```
-ssh -i your-key.pem ubuntu@your-ec2-public-ip
-```
-----------
-
-### **2️⃣ Install Node.js (Matching Local Version)**
-
-To install Node.js (matching the version on your local development machine), run:
-
-```
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt-get install -y nodejs
-```
-
-
-> [!WARNING]
-> **Node.js 20 is end-of-life (April 2026)**
+> [!NOTE]
+> **In this chapter you'll learn**
+> - what cloud computing and **EC2** are, and the key terms: instance, AMI, instance type, key pair, security group
+> - how to launch an Ubuntu server and connect to it with **SSH**
+> - how to install Node.js the right way on a server
+> - what **Nginx** is, and how to serve a React build with it
+> - why refreshing a React page gives 404 on a server, and the **`try_files`** fix
+> - security groups (firewall rules) and **Elastic IPs**
 >
-> `setup_20.x` installs a version that no longer gets security fixes. Use the current **LTS** line from nodejs.org (for example `setup_24.x` or newer), and use the same major version locally. An alternative that makes switching versions easy is **nvm**: `nvm install --lts`.
+> **Before you start:** you need the finished frontend from [Chapter S2 19: DevTinder UI - Part 5](../Chapter%20S2%2019%20DevTinder%20UI%20-%20Part%205/README.md) in a GitHub repository, and an AWS account (it asks for a card; the free tier covers this, but **set a billing alarm**).
 
-Verify installation:
+---
 
+## Cloud computing and EC2
+
+Running your own physical server means buying hardware, keeping it powered, cooled and connected. **Cloud computing** lets you **rent** computing resources by the hour instead.
+
+**AWS** (Amazon Web Services) is the largest cloud provider. Its **EC2** (Elastic Compute Cloud) service rents **virtual machines**: full computers running inside Amazon's data centres, which you control remotely. This is the "hardware + operating system" layer from [Chapter 11: Creating the Server](../Chapter%2011%20-%20Creating%20the%20Server/README.md).
+
+Key terms:
+
+| Term | Meaning |
+|---|---|
+| **Instance** | one virtual machine |
+| **AMI** (Amazon Machine Image) | the operating system template the instance starts from, e.g. **Ubuntu Server** |
+| **Instance type** | how much CPU and RAM: `t2.micro` / `t3.micro` (1–2 vCPU, 1 GB RAM) are free-tier eligible |
+| **Region** | the data centre location, e.g. Mumbai (`ap-south-1`). Pick one near your users |
+| **Key pair** | an SSH key used to log in. AWS keeps the **public** key; you download the **private** key (`.pem`) **once** |
+| **Security group** | a **firewall**: rules for which ports accept traffic from where |
+| **Public IP** | the address the internet uses to reach your instance |
+
+---
+
+## Step 1: Launch an instance
+
+1. In the AWS Console, open **EC2 → Launch instance**.
+2. **Name:** `devTinder`.
+3. **AMI:** **Ubuntu Server** (the latest LTS).
+4. **Instance type:** `t2.micro` or `t3.micro` (free tier).
+5. **Key pair:** create a new one (`devTinder-secret`), type **RSA**, format **`.pem`**, and download it. **You can't download it again**; if you lose it, you lose SSH access to the instance.
+6. **Network settings:** allow **SSH** (port 22) from **My IP** only.
+7. **Launch.** Wait until the instance state is **Running** and **2/2 status checks** have passed.
+
+> [!CAUTION]
+> Cloud resources cost money once you're past the free tier, and a stopped-but-forgotten instance or an unattached Elastic IP can still bill you. In **Billing → Budgets**, create a budget alert (for example at $5) on day one.
+
+---
+
+## Step 2: Connect with SSH
+
+**SSH** (Secure Shell) gives you an encrypted terminal on a remote machine. You prove who you are with the **private key** instead of a password.
+
+```bash
+chmod 400 devTinder-secret.pem     # macOS/Linux: SSH refuses keys that others can read
+ssh -i "devTinder-secret.pem" ubuntu@<your-instance-public-ip>
 ```
+
+- `-i` points to your private key.
+- `ubuntu` is the default username on Ubuntu AMIs.
+- Your prompt changes to something like `ubuntu@ip-172-31-5-10:~$`: every command now runs **on the server**.
+
+If SSH hangs, check the security group allows port 22 from **your current IP** (home IPs change).
+
+> [!IMPORTANT]
+> Never commit the `.pem` file to Git or share it. Anyone with it can log into your server.
+
+---
+
+## Step 3: Install Node.js
+
+Install the **same major version** you use locally, so the app behaves the same. Using **nvm** ([Chapter 03: Let's Write the code](../Chapter%2003%20-%20Let%27s%20Write%20the%20code/README.md)) makes this easy, and lets you switch versions later:
+
+```bash
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+source ~/.bashrc
+nvm install 22       # use the same major version as your laptop (node -v)
 node -v
 npm -v
 ```
-----------
 
-### **3️⃣ Clone DevTinder Frontend & Backend Repositories**
+> [!WARNING]
+> Old guides (and the original course notes) install **Node.js 20** with `setup_20.x`. Node.js 20 reached **end-of-life in April 2026** and no longer gets security fixes. Use a currently supported **LTS** version from [nodejs.org](https://nodejs.org/).
 
-Navigate to your home directory and clone both repositories:
+---
 
+## Step 4: Get the code and build it
+
+```bash
+git clone https://github.com/<you>/devTinder-web.git
+cd devTinder-web
+npm ci          # exact versions from package-lock.json (S2 03)
+npm run build   # creates the dist/ folder
 ```
-git clone https://github.com/akshadjaiswal/devTinder-frontend.git
-git clone https://github.com/akshadjaiswal/devTinder-backend.git
-cd devTinder-frontend
-```
-----------
 
-### **4️⃣ Install Dependencies & Build the Frontend**
+**`npm run build`** turns your React source into a **production build**: plain, minified HTML, CSS and JavaScript files in **`dist/`**. Browsers can't run JSX directly, and the dev server (`npm run dev`) is for development only. The `dist/` folder is all you need to serve.
 
-Once inside the frontend directory, install dependencies and build the project:
+---
 
-```
-npm install
-npm run build
-```
-This will generate the production build inside the `dist` folder.
+## Step 5: Install Nginx
 
-----------
+**Nginx** (pronounced "engine-x") is a very fast, event-driven **web server** ([Chapter 01: Introduction to NodeJs](../Chapter%2001-%20Introduction%20to%20NodeJs/README.md) mentioned its event-driven design). You'll use it for two jobs:
 
-### **5️⃣ Install & Start Nginx**
+1. serving **static files** (the React build), in this chapter
+2. acting as a **reverse proxy** in front of the Node.js backend, in [Chapter S3 02: Nginx and Backend Node App Development](../Chapter%20S3%2002%20Nginx%20and%20Backend%20Node%20App%20Development/README.md)
 
-Install and start the Nginx web server:
-
-```
+```bash
 sudo apt update
 sudo apt install nginx -y
 sudo systemctl start nginx
-sudo systemctl enable nginx
+sudo systemctl enable nginx   # start automatically after a reboot
 ```
-----------
 
-### **6️⃣ Deploy Frontend to Nginx Web Directory**
+`systemctl` manages background services on Linux: `start`, `stop`, `restart`, `reload`, `status`.
 
-Replace the default Nginx web directory with your built frontend:
+---
 
+## Step 6: Deploy the build
+
+Nginx serves files from **`/var/www/html`** by default. Replace its welcome page with your build:
+
+```bash
+sudo rm -rf /var/www/html/*
+sudo cp -r dist/* /var/www/html/
 ```
-sudo scp -r dist/* /var/www/html/
-sudo systemctl restart nginx
+
+(The original course notes use `scp` here. `scp` copies files **between machines**, for example from your laptop to the server; on the same machine, use `cp`.)
+
+### Fix: refreshing a page gives 404
+
+Open `http://<public-ip>/profile` directly, or refresh while on it, and Nginx answers **404**. Why?
+
+- Your React app is a **Single-Page Application** ([Chapter S2 15: DevTinder UI - Part 1](../Chapter%20S2%2015%20DevTinder%20UI%20-%20Part%201/README.md)): there's only one real file, `index.html`. Routes like `/profile` exist only **inside** React Router.
+- Clicking a `<Link>` works, because the browser never asks the server.
+- But a refresh asks Nginx for a file called `/profile`. It doesn't exist, so: 404.
+
+The fix: tell Nginx *"if the file doesn't exist, serve `index.html`"*, and let React Router handle the URL. Edit the site config:
+
+```bash
+sudo nano /etc/nginx/sites-available/default
 ```
-----------
 
+```nginx
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
 
-> [!IMPORTANT]
-> **Two fixes for this step**
->
-> 1. **`scp` is for copying between machines.** On the same server use `cp`, and clear the old files first (the steps above say "removed the default files", but no command does that):
->
-> ```bash
-> sudo rm -rf /var/www/html/*
-> sudo cp -r dist/* /var/www/html/
-> ```
->
-> 2. **React Router pages give 404 on refresh.** Nginx looks for a real file called `/profile`, doesn't find one, and returns 404. Tell it to fall back to `index.html` so React Router can handle the URL. In `/etc/nginx/sites-available/default`:
->
-> ```nginx
-> location / {
->     try_files $uri $uri/ /index.html;
-> }
-> ```
->
-> Then check and reload: `sudo nginx -t && sudo systemctl reload nginx`.
+    root /var/www/html;
+    index index.html;
+    server_name _;
 
-### **7️⃣ Enable Port 80 in AWS Security Group**
+    location / {
+        try_files $uri $uri/ /index.html;   # file → folder → fall back to the SPA
+    }
+}
+```
 
-To allow HTTP traffic, update your security group settings:
+Check the syntax, then reload:
 
-1.  Navigate to **AWS Console > EC2 > Security Groups**.  
-2.  Edit inbound rules and add a rule:   
-    -   **Type**: HTTP   
-    -   **Port**: 80
-    -   **Source**: Anywhere (0.0.0.0/0)      
-3.  Save changes and refresh your EC2 instance.
+```bash
+sudo nginx -t                  # always test before reloading
+sudo systemctl reload nginx    # apply without dropping connections
+```
 
-> [!NOTE]
-> **No restart needed, but watch the public IP**
->
-> Security group changes apply **immediately**; you don't need to refresh or restart the instance. Note also that an EC2 instance's **public IP changes every time it is stopped and started**. Attach an **Elastic IP** so the address (and later your domain's DNS record and Atlas allow-list) stays valid.
+---
 
+## Step 7: Open port 80 in the security group
 
-Your frontend should now be accessible via your EC2 public IP.
+The **security group** blocks everything you haven't allowed. To let browsers in:
 
+1. **EC2 → Security Groups →** your instance's group **→ Edit inbound rules**.
+2. Add a rule: **Type** HTTP, **Port** 80, **Source** `0.0.0.0/0` (anywhere: it's a public website).
+3. Save. The change applies **immediately**; there's no need to restart anything.
 
-### What happens when someone opens the site
+Now open `http://<your-instance-public-ip>` in a browser: DevTinder's frontend is live. (It can't log in yet; the backend comes in [Chapter S3 02: Nginx and Backend Node App Development](../Chapter%20S3%2002%20Nginx%20and%20Backend%20Node%20App%20Development/README.md).)
 
 ```mermaid
 sequenceDiagram
@@ -216,18 +204,81 @@ sequenceDiagram
 
 </details>
 
-## 🎯 **Next Steps**
+### Keep the address: Elastic IP
 
--   **Deploy the Backend on AWS**: Set up the backend and database.  
--   **Enable HTTPS with SSL**: Install and configure an SSL certificate for secure connections.
--   **Optimize Nginx for Performance**: Improve caching, compression, and response times.
--   **Set Up a Custom Domain**: Use AWS Route 53 to assign a custom domain.
--   **Monitor & Scale**: Configure AWS monitoring tools and auto-scaling for handling high traffic.
-    
-----------
+An instance's public IP **changes every time it's stopped and started**. Anything pointing at the old IP (your domain's DNS, the MongoDB Atlas allow-list) then breaks. An **Elastic IP** is a fixed public IP you allocate and attach to the instance: **EC2 → Elastic IPs → Allocate → Associate**. Release it when you delete the instance, since unused Elastic IPs are billed.
 
-## 🔥 **Conclusion**
+---
 
-The DevTinder frontend is now successfully deployed on AWS EC2 using Nginx. The application is publicly accessible via the EC2 instance’s public IP. Further improvements such as backend deployment, SSL, and custom domain setup will follow to enhance performance and security. 🚀
+## Common mistakes
 
-----------
+- **Losing the `.pem` key**, or committing it to GitHub.
+- **SSH key permissions too open**: `UNPROTECTED PRIVATE KEY FILE!`. Fix with `chmod 400`.
+- **Serving the dev server** (`npm run dev`) in production instead of the `dist/` build.
+- **No `try_files` fallback**: every page except `/` gives 404 on refresh.
+- **Editing the Nginx config without `nginx -t`**: a typo stops Nginx from reloading.
+- **Forgetting the security group rule** for port 80: the site just doesn't load.
+- **No billing alarm.**
+
+---
+
+## Key takeaways
+
+- **EC2** rents virtual machines: pick an **AMI** (Ubuntu), an **instance type**, a **key pair** and a **security group**.
+- Connect with **`ssh -i key.pem ubuntu@<ip>`**; keep the key private (`chmod 400`).
+- Install a supported **LTS** Node.js (nvm makes it easy), `npm ci`, then **`npm run build`** → `dist/`.
+- **Nginx** serves the build from `/var/www/html`; **`try_files $uri $uri/ /index.html`** makes SPA routes work on refresh.
+- Test with **`nginx -t`**, apply with **`systemctl reload nginx`**.
+- Open port **80** in the security group; use an **Elastic IP** so the address never changes.
+
+---
+
+## Interview questions
+
+<details>
+<summary><b>Q1.</b> What is AWS EC2?</summary>
+
+**Elastic Compute Cloud** is AWS's service for renting virtual servers (instances). You choose the OS image (AMI), the hardware size (instance type) and the network/firewall settings (VPC, security groups), and pay for the time it runs. You can resize, stop, start or replicate instances as needed.
+
+</details>
+
+<details>
+<summary><b>Q2.</b> What is a security group?</summary>
+
+A virtual firewall attached to EC2 instances that controls **inbound** and **outbound** traffic by protocol, port and source/destination. Everything inbound is denied unless a rule allows it. Rules apply immediately. Security groups are **stateful**: replies to allowed traffic are automatically allowed back.
+
+</details>
+
+<details>
+<summary><b>Q3.</b> What is Nginx, and why use it with a Node.js app?</summary>
+
+Nginx is a high-performance, event-driven web server and reverse proxy. In front of Node.js it serves static files efficiently, terminates **HTTPS**, forwards API requests to the Node process (**reverse proxy**), and can add compression, caching, rate limiting and load balancing, so Node.js only handles application logic.
+
+</details>
+
+<details>
+<summary><b>Q4.</b> Why does refreshing a React route give a 404 on Nginx, and how do you fix it?</summary>
+
+In a SPA, routes like `/profile` exist only in client-side JavaScript; there's no `/profile` file on disk. A refresh asks the server for that path, which doesn't exist. Fix it with a fallback that serves `index.html` for unknown paths: `try_files $uri $uri/ /index.html;` in Nginx. React Router then renders the right page.
+
+</details>
+
+<details>
+<summary><b>Q5.</b> What is an Elastic IP, and why use one?</summary>
+
+A static public IPv4 address that you allocate to your AWS account and attach to an instance. A normal public IP changes whenever the instance is stopped and started; an Elastic IP stays the same, so DNS records and allow-lists keep working. Unattached Elastic IPs are billed.
+
+</details>
+
+<details>
+<summary><b>Q6.</b> What's the difference between <code>npm run dev</code> and <code>npm run build</code>?</summary>
+
+`npm run dev` starts Vite's **development server**: unminified code, hot reloading, error overlays. It's not meant for real traffic. `npm run build` produces an optimized **production bundle** (minified, hashed file names for caching) in `dist/`, which any static web server such as Nginx can serve.
+
+</details>
+
+---
+
+## What's next
+
+The frontend is live, but it can't talk to anything. In [Chapter S3 02: Nginx and Backend Node App Development](../Chapter%20S3%2002%20Nginx%20and%20Backend%20Node%20App%20Development/README.md) you'll deploy the **backend** on the same server, keep it running with **PM2**, and connect the two through Nginx as a **reverse proxy**.

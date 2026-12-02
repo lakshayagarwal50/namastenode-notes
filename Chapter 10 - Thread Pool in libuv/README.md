@@ -1,64 +1,113 @@
-# Thread pool in libuv
+# Chapter 10: The Thread Pool in libuv
 
-Whenever there's an asynchronous task, V8 offloads it to libuv. For example, when reading a file, libuv uses one of the threads in its thread pool. The file system (fs) call is assigned to a thread in the pool, and that thread makes a request to the OS. While the file is being read, the thread in the pool is fully occupied and cannot perform any other tasks. Once the file reading is complete, the engaged thread is freed up and becomes available for other operations. For instance, if you're performing a cryptographic operation like hashing, it will be assigned to another thread. There are certain functions for which libuv uses the thread pool.
+[Chapter 06: libuv & async IO](../Chapter%2006%20-%20libuv%20%26%20async%20IO/README.md) said that libuv does the waiting so JavaScript doesn't have to. This chapter shows **how**, using two very different tools: a small **thread pool** for files and CPU-heavy crypto, and the operating system's **epoll/kqueue** for network connections. You'll also learn the golden rule of Node.js performance: **don't block the main thread**.
 
 > [!NOTE]
-> **Clarification: V8 doesn't know about libuv**
+> **In this chapter you'll learn**
+> - what libuv's thread pool is and which operations use it
+> - why the pool has 4 threads, and how to change that
+> - why network requests **don't** use the thread pool
+> - how `epoll` / `kqueue` let one thread watch thousands of connections
+> - what blocks the main thread, and how to avoid it (including worker threads)
 >
-> V8 only runs JavaScript; it has no idea what a file or a socket is. When you call `fs.readFile`, the call goes from JavaScript into **Node.js's C++ bindings**, and **Node** hands the work to libuv. "V8 offloads to libuv" is a handy shortcut, but the real chain is JavaScript → Node bindings → libuv.
->
-> Only some async work uses the thread pool:
->
-> | Uses the **thread pool** | Uses **OS async I/O** (no pool thread) |
-> |---|---|
-> | `fs.*` (except `fs.watch`) | TCP / HTTP / HTTPS, `net`, sockets |
-> | `dns.lookup()` (used by `http.get('hostname')`) | `dns.resolve*()` |
-> | `crypto.pbkdf2`, `scrypt`, `randomBytes` (async) | timers (handled by the loop itself) |
-> | `zlib` async compression | child process pipes |
+> **Before you start:** read [Chapter 06: libuv & async IO](../Chapter%2006%20-%20libuv%20%26%20async%20IO/README.md) and [Chapter 09: libuv & event loop](../Chapter%2009%20-%20libuv%20%26%20event%20loop/README.md). The example is in [`Code/ThreadPool.js`](./Code/ThreadPool.js).
 
+---
 
-` In Node.js, the default size of the thread pool is 4 threads:`
+## What is a thread pool?
+
+A **thread pool** is a fixed group of worker threads that take jobs from a shared queue. Think of a bank with **4 counters**: customers (jobs) wait in one line, and each free counter takes the next customer.
+
+libuv keeps such a pool for operations that **can't be done asynchronously** by the operating system, or that are **CPU-heavy**. When your JavaScript calls one of them, the job goes to the pool and the main thread carries on immediately.
+
+### What uses the thread pool
+
+| Uses the **thread pool** | Does **not** use it |
+|---|---|
+| almost all `fs.*` file system calls (`readFile`, `writeFile`, `stat`...) | network: `http`, `https`, `net`, TCP/UDP sockets |
+| `dns.lookup()` (which `http.get("example.com")` uses to find the IP) | `dns.resolve*()` (uses its own async library) |
+| `crypto.pbkdf2`, `crypto.scrypt`, async `crypto.randomBytes` | timers (`setTimeout`...), handled by the event loop |
+| `zlib` async compression (`gzip`...) | your own JavaScript code |
+
+When a pool thread finishes a job, it hands the result back to the event loop, and the callback runs on the **main thread**, in the poll phase ([Chapter 09: libuv & event loop](../Chapter%2009%20-%20libuv%20%26%20event%20loop/README.md)).
+
+---
+
+## The pool has 4 threads by default
+
+Let's prove it. `crypto.pbkdf2` is a deliberately slow password-hashing function (more on why in [Chapter S2 09: Encrypting Passwords](../Chapter%20S2%2009%20-%20Encrypting%20Passwords/README.md)), and it runs on the thread pool. Start **five** at once:
+
+```javascript
+// pool.js
+const crypto = require("crypto");
+const start = Date.now();
+
+for (let i = 1; i <= 5; i++) {
+  crypto.pbkdf2("password", "salt", 2000000, 50, "sha512", () => {
+    console.log(`hash ${i} done after ${Date.now() - start} ms`);
+  });
+}
 ```
-    UV_THREADPOOL_SIZE=4
+
+With the default pool of **4** threads (real output; exact times vary with your machine):
+
+```
+hash 2 done after 1513 ms
+hash 1 done after 2104 ms
+hash 3 done after 2445 ms
+hash 4 done after 2802 ms
+hash 5 done after 3569 ms     ← had to WAIT for a free thread, so it finishes last
 ```
 
+Now with a pool of **5**:
 
-> [!TIP]
-> **Changing the pool size**
->
-> The pool size is read once, when the pool is first used, so set it **before** starting Node:
->
-> ```bash
-> UV_THREADPOOL_SIZE=8 node app.js
-> ```
->
-> The maximum is 1024. Raising it helps when you run many `fs` or `crypto` jobs at once; it does nothing for network-heavy apps.
+```bash
+UV_THREADPOOL_SIZE=5 node pool.js
+```
 
-## Q: Suppose you have a server with many incoming requests, and users are hitting APIs. Do these APIs use the thread pool?
- A : No.
+```
+hash 4 done after 1724 ms
+hash 5 done after 1894 ms
+hash 3 done after 2068 ms
+hash 1 done after 2187 ms
+hash 2 done after 2197 ms     ← all five ran at the same time and finished together
+```
 
- In the libuv library, when it interacts with the OS for networking tasks, it uses sockets. Networking operations occur through these sockets. Each socket has a socket descriptor, also known as a file descriptor (although this has nothing to do with the file system). 
- 
- When an incoming request arrives on a socket, and you want to write data to this connection, it involves blocking operations. To handle this, a thread is created for each request. However, creating a separate thread for each connection is not practical, especially when dealing with thousands of requests.
+With 4 threads, only four hashes run at once; the fifth waits in the queue. With 5 threads, all five run in parallel (on a machine with enough CPU cores).
 
-> [!WARNING]
-> **Correction: Node does not create a thread per request**
->
-> The paragraph above describes the **naive approach** that older servers used, and that Node specifically avoids. It is not what libuv does. Read it as: *"If we handled sockets with blocking calls, we would need one thread per connection, which doesn't scale."* The next paragraph explains what libuv does instead.
+Notice also that the hashes **don't finish in order**: each one runs on its own thread, and whichever finishes first gets its callback queued first.
 
- 
-  Instead, the system uses efficient mechanisms provided by the OS, such as `epoll` (on Linux) or `kqueue` on macOS. These mechanisms handle multiple file descriptors (sockets) without needing a thread per connection:
+### Changing the pool size
 
-  Here How it works:
-  - `epoll` (**Linux**) and `kqueue` (**macOS**) are notification mechanisms used to manage many connections efficiently.
-  -  When you create an `epoll` or `kqueue` descriptor, it monitors multiple file descriptors (sockets) for activity.
-  -  The OS kernel manages these mechanisms and notifies libuv of any changes or activity on the sockets.
-  -  This approach allows the server to handle a large number of connections efficiently without creating a thread for each one.
+```bash
+UV_THREADPOOL_SIZE=8 node app.js
+```
 
-  The kernel-level mechanisms, like epoll and kqueue , provide a scalable way to manage multiple connections, significantly improving performance and resource utilization in a high-concurrency environment.
+- libuv reads `UV_THREADPOOL_SIZE` **once**, when the pool is first used. Set it as an **environment variable** before starting Node.js. (The course example sets `process.env.UV_THREADPOOL_SIZE` at the very top of the script, which works only because the pool hasn't been created yet at that point. The environment variable is the reliable way.)
+- The maximum is **1024**.
+- More threads help **only** if you run many `fs`/crypto/zlib jobs at once and have CPU cores to spare. They do nothing for network-heavy apps, and too many threads just compete for the same cores.
 
+---
 
-### Thread pool vs. epoll, side by side
+## Network I/O: no thread pool, no thread per connection
+
+A web server might have **10,000** open connections at once. One thread each would need gigabytes of memory, which is the old Apache problem from [Chapter 01: Introduction to NodeJs](../Chapter%2001-%20Introduction%20to%20NodeJs/README.md). So how does Node.js do it?
+
+### Sockets and file descriptors
+
+Every network connection is a **socket**. The operating system identifies each open socket (and each open file) by a small number called a **file descriptor** (FD). The name says "file", but it's used for sockets too.
+
+A naive server would call a **blocking** read on each socket, which needs one thread per connection, because each thread sits waiting on its own socket. Node.js does **not** work that way.
+
+### epoll, kqueue and IOCP
+
+Modern operating systems offer an **event notification** mechanism:
+
+- **epoll** on Linux
+- **kqueue** on macOS and BSD
+- **IOCP** (I/O Completion Ports) on Windows
+
+libuv registers all your sockets with this mechanism in one go and asks: *"Tell me when any of these has something to do."* The **kernel** (the core of the operating system) watches all of them and reports back the ones that are ready, such as "socket 42 has new data". That check happens in the event loop's **poll phase**.
 
 ```mermaid
 flowchart LR
@@ -86,18 +135,118 @@ flowchart LR
 
 </details>
 
-## Important points to follow:
+The result: **one thread** can watch tens of thousands of connections. Each idle connection costs only a small entry in the kernel's list, not a whole thread.
 
- 1 **DON'T BLOCK THE MAIN THREAD**
- - Don't use `sync` methods
- - Don't do operations on `heavy JSON Object` it will make load on main thread.
- - Avoid complex `Regular Expression`.
- - Avoid `Complex calculations` and big or `infine loops`.
+> [!NOTE]
+> **Data structures behind the scenes**
+> - epoll keeps the set of watched file descriptors in a **red-black tree** (a self-balancing tree), so adding and removing sockets stays fast even with thousands of them.
+> - libuv keeps timers in a **min-heap**, a structure where the timer that expires **soonest** is always on top and can be found instantly.
+>
+> You don't need to implement either, but they show why picking the right data structure matters.
 
- 2 **Data Structures is important**
- - `epoll `- *Red Balck tree*
- - `timers` -*min heap*
+---
 
- 3 **Naming is very Important**
+## The golden rule: don't block the main thread
 
- 4 **There's is always lots to learn**
+Everything above only works if your JavaScript keeps the main thread **free**. All your callbacks, for every user, run on that one thread. If one callback takes 2 seconds, **everyone** waits 2 seconds.
+
+Things that block the main thread:
+
+- **Sync APIs** inside request handlers: `readFileSync`, `pbkdf2Sync`, `execSync`...
+- **Huge JSON**: `JSON.parse` / `JSON.stringify` on very large objects (megabytes) is synchronous.
+- **Complex regular expressions** on user input. Some patterns take exponential time on certain strings (called **ReDoS**, Regular expression Denial of Service).
+- **Heavy calculations**: big loops, image resizing, sorting millions of items.
+- **Infinite or very long loops**, of course.
+
+### What to do instead
+
+- Use the **async** versions of APIs (`fs.promises.readFile`, `crypto.pbkdf2`).
+- **Stream** large files and responses instead of loading them all at once (`fs.createReadStream`).
+- Move CPU-heavy work to **worker threads** (the `worker_threads` module), which run JavaScript on separate threads:
+
+```javascript
+// main.js
+const { Worker } = require("worker_threads");
+
+const worker = new Worker("./heavy.js", { workerData: 40 });
+worker.on("message", (result) => console.log("fib(40) =", result));
+console.log("Main thread is still free!");
+```
+
+```javascript
+// heavy.js
+const { parentPort, workerData } = require("worker_threads");
+const fib = (n) => (n < 2 ? n : fib(n - 1) + fib(n - 2));
+parentPort.postMessage(fib(workerData)); // slow, but not on the main thread
+```
+
+- For bigger systems, move heavy jobs to a **background queue** and a separate service.
+
+---
+
+## Key takeaways
+
+- libuv's **thread pool** (4 threads by default) runs **file system**, `dns.lookup`, some **crypto** and **zlib** jobs.
+- Change it with the `UV_THREADPOOL_SIZE` environment variable (max 1024), set **before** Node.js starts.
+- **Network I/O doesn't use the pool.** libuv uses the OS's **epoll / kqueue / IOCP** so one thread can watch thousands of sockets.
+- Sockets and files are identified by **file descriptors**.
+- **Never block the main thread**: avoid sync APIs, giant JSON, dangerous regexes and heavy loops in request handlers. Use async APIs, streams and **worker threads**.
+
+---
+
+## Interview questions
+
+<details>
+<summary><b>Q1.</b> What is the libuv thread pool, and what is its default size?</summary>
+
+It's a pool of worker threads that libuv uses for operations the OS can't do asynchronously, or that are CPU-heavy: most **file system** calls, `dns.lookup`, `crypto.pbkdf2`/`scrypt`/`randomBytes` and **zlib**. The default size is **4**, configurable with the `UV_THREADPOOL_SIZE` environment variable (up to 1024).
+
+</details>
+
+<details>
+<summary><b>Q2.</b> Do HTTP requests use the thread pool?</summary>
+
+No. Network sockets are non-blocking and are monitored with the operating system's event notification mechanism (**epoll** on Linux, **kqueue** on macOS, **IOCP** on Windows). One exception to remember: resolving a hostname with `dns.lookup` (which `http.get` uses by default) **does** use the pool.
+
+</details>
+
+<details>
+<summary><b>Q3.</b> What happens if you start 5 <code>crypto.pbkdf2</code> calls at the same time?</summary>
+
+With the default pool of 4 threads, four hashes run in parallel and the fifth waits in the queue until a thread is free, so it finishes noticeably later. Setting `UV_THREADPOOL_SIZE=5` lets all five run at once (given enough CPU cores).
+
+</details>
+
+<details>
+<summary><b>Q4.</b> How can Node.js handle 10,000 concurrent connections on one thread?</summary>
+
+It doesn't wait on each connection. libuv registers all sockets with **epoll/kqueue**, and the kernel reports which ones are ready. The event loop then runs only the callbacks that have work to do. Idle connections cost a small kernel entry, not a thread, so memory use stays low. This is the event-driven model that solved the **C10K problem**.
+
+</details>
+
+<details>
+<summary><b>Q5.</b> What is the difference between worker threads and the libuv thread pool?</summary>
+
+The **thread pool** is internal to libuv and runs **C++ tasks** that Node.js itself sends it (file I/O, crypto); you can't put your own JavaScript there. **Worker threads** (`worker_threads` module) let **you** run **JavaScript** on separate threads, each with its own V8 instance and event loop, communicating with messages. Use them for CPU-heavy JavaScript.
+
+</details>
+
+<details>
+<summary><b>Q6.</b> What is the difference between the <code>cluster</code> module and worker threads?</summary>
+
+`cluster` starts multiple **processes** (each a full Node.js instance with its own memory) that share one server port. It's used to use all CPU cores for handling requests. **Worker threads** are threads **inside one process**, which can share memory (`SharedArrayBuffer`). They're used for CPU-heavy tasks. In production, process managers like **PM2** ([Chapter S3 02: Nginx and Backend Node App Development](../Chapter%20S3%2002%20Nginx%20and%20Backend%20Node%20App%20Development/README.md)) can run a cluster for you.
+
+</details>
+
+<details>
+<summary><b>Q7.</b> How would you find out if something is blocking the event loop?</summary>
+
+Signs: response times jump for **all** endpoints at once, and timers fire late. Measure it with `perf_hooks.monitorEventLoopDelay()`, profile with `node --prof` or Chrome DevTools (`node --inspect`), and look for sync calls, giant JSON operations, slow regexes or long loops in hot code paths.
+
+</details>
+
+---
+
+## What's next
+
+That's the end of Node.js internals. Now let's use them. In [Chapter 11: Creating the Server](../Chapter%2011%20-%20Creating%20the%20Server/README.md) you'll build an HTTP server with nothing but Node.js's built-in `http` module, and learn what servers, ports and sockets really are.
