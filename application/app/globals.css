@@ -157,6 +157,32 @@
   }
 }
 
+/* Mermaid flow diagrams: dashes travel along edges to show direction of flow */
+@layer components {
+  .mermaid-diagram svg {
+    max-width: 100%;
+    height: auto;
+  }
+  .mermaid-diagram.is-playing .flowchart-link,
+  .mermaid-diagram.is-playing .messageLine0,
+  .mermaid-diagram.is-playing .messageLine1,
+  .mermaid-diagram.is-playing .transition {
+    stroke-dasharray: 7 5 !important;
+    animation: mermaid-flow 0.9s linear infinite;
+  }
+  @keyframes mermaid-flow {
+    to { stroke-dashoffset: -12; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mermaid-diagram.is-playing .flowchart-link,
+    .mermaid-diagram.is-playing .messageLine0,
+    .mermaid-diagram.is-playing .messageLine1,
+    .mermaid-diagram.is-playing .transition {
+      animation: none;
+    }
+  }
+}
+
 @media print {
   /* Hide chrome — only show the article content */
   aside,

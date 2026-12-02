@@ -69,6 +69,8 @@ application/
 │   ├── continue-reading.tsx    # 'use client' — sidebar continue reading / bookmark link
 │   ├── theme-provider.tsx      # 'use client' — ThemeContext, localStorage sync, html.dark toggle
 │   ├── theme-toggle.tsx        # 'use client' — Sun/Moon icon button in header
+│   ├── preset-picker.tsx       # 'use client' — color preset menu (Classic / Paper / Dim)
+│   ├── mermaid-diagram.tsx     # 'use client' — renders ```mermaid blocks, animated, theme-aware
 │   ├── heading-anchor.tsx      # 'use client' — copy-link-to-section icon on headings
 │   ├── complete-button.tsx     # 'use client' — "Mark Complete" toggle; shows season-complete celebration banner
 │   ├── chapter-completion-badge.tsx  # 'use client' — amber checkmark on home page cards
@@ -142,7 +144,7 @@ Season 3 uses `s3-` prefix:
 
 - **Framework**: Tailwind CSS 3 with custom config in `tailwind.config.js`
 - **Accent color**: `#E8A000` (amber) — sidebar active states, code block left borders, reading progress bar
-- **Background**: `#FFFFFF`, **Foreground**: `#000000`
+- **Colors**: CSS-variable driven with three presets; see "Color presets" below
 - **Fonts** (via `next/font/google`):
   - Heading: Playfair Display (`--font-heading`)
   - Body: Source Serif 4 (`--font-body`)
@@ -183,9 +185,9 @@ Both must run before the build.
 
 The `pre` renderer checks `className?.includes('shiki')` — if true, it passes through as a plain `<pre>` (the parent div renderer already handles the wrapper). This prevents double-wrapping.
 
-The `.shiki` CSS class in `globals.css` overrides Shiki's default background to `#fafafa`.
+The `.shiki` CSS class in `globals.css` overrides Shiki's default background with the `--c-code` theme variable.
 
-Code block wrapper classes: `overflow-x-auto bg-[#fafafa] border border-border-light border-l-[3px] border-l-accent px-5 pb-5 pt-10 shiki-wrapper`
+Code block wrapper classes: `overflow-x-auto bg-code border border-border-light border-l-[3px] border-l-accent px-5 pb-5 pt-10 shiki-wrapper`
 
 ## Search — how it works
 
@@ -231,7 +233,7 @@ Markdown supports GitHub-style callout syntax inside `MarkdownRenderer`:
 
 `ContinueReading` (`components/continue-reading.tsx`) is a `'use client'` component rendered in the sidebar. It reads both localStorage keys and shows a "Continue reading" link to `nn_last_visited` and/or a "Bookmarked" link to `nn_bookmark`.
 
-localStorage key names for this app: `nn_last_visited`, `nn_bookmark`, `nn_completed`, `nn_theme`.
+localStorage key names for this app: `nn_last_visited`, `nn_bookmark`, `nn_completed`, `nn_theme`, `nn_preset`.
 
 ## Dark mode — how it works
 
@@ -239,12 +241,26 @@ localStorage key names for this app: `nn_last_visited`, `nn_bookmark`, `nn_compl
 
 Shiki dual-render: Because `MarkdownRenderer` is an async RSC and cannot read client theme state, each code block is rendered twice — once with `github-light`, once with `github-dark` — wrapped in `.shiki-light` / `.shiki-dark` divs. CSS in `globals.css` shows only the correct one: `html.dark .shiki-light { display: none }` / `html.dark .shiki-dark { display: block }`.
 
-Dark color mappings used throughout components:
-- bg: `dark:bg-[#0A0A0A]`, text: `dark:text-[#FAFAFA]`
-- inverted bg: `dark:bg-[#FAFAFA]`, inverted text: `dark:text-[#0A0A0A]`
-- border: `dark:border-[#FAFAFA]`, subtle border: `dark:border-[#2A2A2A]`
-- muted bg: `dark:bg-[#1A1A1A]`, muted text: `dark:text-[#A3A3A3]`
-- code bg: `dark:bg-[#1e1e1e]`, inline code bg: `dark:bg-[#1A2A1A]`
+## Color presets — how they work
+
+All theme colors are CSS variables holding `R G B` channels (`--c-background`, `--c-foreground`, `--c-muted`, `--c-muted-foreground`, `--c-border`, `--c-border-light`, `--c-code`), defined in `app/globals.css`. `tailwind.config.js` maps the Tailwind colors (`background`, `foreground`, `muted`, `muted-foreground`, `border`, `border-light`, `code`) to them as `rgb(var(--c-x) / <alpha-value>)`, so opacity modifiers like `bg-foreground/40` still work.
+
+Three presets: `classic` (default), `paper` (warm sepia), `dim` (cool slate). Each has a light block (`html[data-preset='x']`) and a dark block (`html.dark[data-preset='x']`). `ThemeProvider` stores the choice in `nn_preset` and sets `data-preset` on `<html>`; the blocking script in `layout.tsx` applies it before paint. `PresetPicker` (`components/preset-picker.tsx`) is the palette button in the header.
+
+Rules for components:
+- Use the semantic classes (`bg-background`, `text-foreground`, `border-border-light`...). Do NOT add hardcoded hex colors with `dark:` variants: the variables already switch for dark mode and presets.
+- Structural lines (sidebar edge, cards, tables, h2 underline) use `border-border` in light mode and `dark:border-border-light` in dark mode.
+- Callout colors in `markdown-renderer.tsx` use translucent tints (`bg-[#2563EB]/[0.07]`) so they work on every preset.
+
+## Flow diagrams (Mermaid) — how they work
+
+Chapter notes can contain ` ```mermaid ` code blocks (GitHub renders these natively too). `highlightCodeBlocks()` in `markdown-renderer.tsx` turns each one into `<div data-mermaid="...URI-encoded source...">` instead of a Shiki block, and the `div` renderer passes it to `MermaidDiagram` (`components/mermaid-diagram.tsx`, client component). It lazy-loads `mermaid`, themes it from the current CSS variables, and re-renders when `class` or `data-preset` on `<html>` changes. Edges animate (CSS in `globals.css`, `.mermaid-diagram.is-playing`) and each diagram has a Pause/Play button; animation is off under `prefers-reduced-motion`.
+
+Gotchas when writing diagrams in chapter notes:
+- Code fences must start at column 0 (` ```lang `, not ` ```lang` indented). The renderer's fence regex is line-anchored, and one indented fence misaligns every block after it and swallows diagrams.
+- In `sequenceDiagram` messages, `;` ends a statement; use `,` instead.
+- Use `#lt;` / `#gt;` for angle brackets in labels; raw `<tag>` text is stripped as HTML.
+- Put callouts and code blocks at the top level, not inside `>` blockquotes, or Shiki won't highlight them.
 
 ## Heading anchor links — how they work
 

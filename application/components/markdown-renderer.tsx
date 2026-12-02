@@ -8,6 +8,7 @@ import { codeToHtml } from 'shiki'
 import type { Components } from 'react-markdown'
 import { CopyButton } from './copy-button'
 import { HeadingAnchor } from './heading-anchor'
+import { MermaidDiagram } from './mermaid-diagram'
 
 interface MarkdownRendererProps {
   content: string
@@ -15,11 +16,11 @@ interface MarkdownRendererProps {
 }
 
 const CALLOUT_TYPES = {
-  NOTE:      { label: 'Note',      borderColor: 'border-[#2563EB]', bgColor: 'bg-[#EFF6FF]', textColor: 'text-[#1D4ED8]' },
-  TIP:       { label: 'Tip',       borderColor: 'border-[#16A34A]', bgColor: 'bg-[#F0FDF4]', textColor: 'text-[#15803D]' },
-  WARNING:   { label: 'Warning',   borderColor: 'border-[#D97706]', bgColor: 'bg-[#FFFBEB]', textColor: 'text-[#B45309]' },
-  IMPORTANT: { label: 'Important', borderColor: 'border-[#DC2626]', bgColor: 'bg-[#FEF2F2]', textColor: 'text-[#B91C1C]' },
-  CAUTION:   { label: 'Caution',   borderColor: 'border-[#EA580C]', bgColor: 'bg-[#FFF7ED]', textColor: 'text-[#C2410C]' },
+  NOTE:      { label: 'Note',      borderColor: 'border-[#2563EB]', bgColor: 'bg-[#2563EB]/[0.07]', textColor: 'text-[#1D4ED8] dark:text-[#7AA7F5]' },
+  TIP:       { label: 'Tip',       borderColor: 'border-[#16A34A]', bgColor: 'bg-[#16A34A]/[0.07]', textColor: 'text-[#15803D] dark:text-[#6FCF8E]' },
+  WARNING:   { label: 'Warning',   borderColor: 'border-[#D97706]', bgColor: 'bg-[#D97706]/[0.08]', textColor: 'text-[#B45309] dark:text-[#E9A951]' },
+  IMPORTANT: { label: 'Important', borderColor: 'border-[#DC2626]', bgColor: 'bg-[#DC2626]/[0.07]', textColor: 'text-[#B91C1C] dark:text-[#EF8A8A]' },
+  CAUTION:   { label: 'Caution',   borderColor: 'border-[#EA580C]', bgColor: 'bg-[#EA580C]/[0.07]', textColor: 'text-[#C2410C] dark:text-[#F0A070]' },
 } as const
 
 type CalloutType = keyof typeof CALLOUT_TYPES
@@ -32,11 +33,17 @@ function parseCalloutType(children: ReactNode): CalloutType | null {
 
 function stripCalloutMarker(children: ReactNode): ReactNode {
   if (Array.isArray(children)) {
-    const [first, ...rest] = children as ReactNode[]
-    return [stripCalloutMarker(first), ...rest].filter(Boolean)
+    // Skip leading whitespace-only text nodes (react-markdown emits "\n"
+    // before the first paragraph) so the marker is stripped where it lives.
+    const items = children as ReactNode[]
+    const idx = items.findIndex((c) => !(typeof c === 'string' && c.trim() === ''))
+    if (idx === -1) return children
+    return items
+      .map((c, i) => (i === idx ? stripCalloutMarker(c) : c))
+      .filter((c) => c !== '' && c != null && c !== false)
   }
   if (typeof children === 'string') {
-    return children.replace(/^\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]\s*/, '')
+    return children.replace(/^\s*\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]\s*/, '')
   }
   if (children && typeof children === 'object' && 'props' in children) {
     const el = children as React.ReactElement<{ children?: ReactNode }>
@@ -65,6 +72,14 @@ async function highlightCodeBlocks(markdown: string): Promise<string> {
     const lang = match[1] || 'text'
     const code = match[2].replace(/\n$/, '')
     const placeholder = `%%SHIKI_BLOCK_${blocks.length}%%`
+
+    if (lang === 'mermaid') {
+      blocks.push({
+        placeholder,
+        replacement: `<div data-mermaid="${encodeURIComponent(code)}"></div>`,
+      })
+      continue
+    }
 
     try {
       const htmlLight = await codeToHtml(code, { lang, theme: 'github-light' })
@@ -134,6 +149,11 @@ export async function MarkdownRenderer({ content, chapterSlug }: MarkdownRendere
       <li className="leading-relaxed">{children}</li>
     ),
     div: ({ children, ...props }) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const mermaidSrc = (props as any)['data-mermaid']
+      if (typeof mermaidSrc === 'string') {
+        return <MermaidDiagram code={decodeURIComponent(mermaidSrc)} />
+      }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const isShiki = (props as any)['data-shiki'] !== undefined
       if (isShiki) {
