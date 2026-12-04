@@ -1,14 +1,11 @@
-import { Github, Star } from 'lucide-react'
+import { Github } from 'lucide-react'
 import { SearchTrigger } from './search-trigger'
 import { ThemeToggle } from './theme-toggle'
 import { PresetPicker } from './preset-picker'
 import { ShortcutsTrigger } from './shortcuts-trigger'
 
-interface HeaderProps {
-  stars?: number | null
-}
 
-export function Header({ stars }: HeaderProps) {
+export function Header() {
   return (
     <header className="sticky top-0 z-40 bg-background border-b border-border-light">
       <div className="flex items-center justify-between pl-16 pr-4 sm:pr-6 md:px-12 py-3">
@@ -61,13 +58,6 @@ export function Header({ stars }: HeaderProps) {
           >
             <Github size={14} strokeWidth={1.5} />
             <span className="hidden sm:inline">GitHub</span>
-            {stars != null && (
-              <>
-                <span className="hidden sm:block w-px h-3 bg-current opacity-30" />
-                <Star size={12} strokeWidth={1.5} className="hidden sm:block" />
-                <span className="hidden sm:block">{stars.toLocaleString()}</span>
-              </>
-            )}
           </a>
         </div>
 

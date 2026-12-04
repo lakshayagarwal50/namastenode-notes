@@ -4,7 +4,6 @@ import './globals.css'
 import { Sidebar } from '@/components/sidebar'
 import { Header } from '@/components/header'
 import { ThemeProvider } from '@/components/theme-provider'
-import { getGitHubStars } from '@/lib/github'
 
 const playfair = Playfair_Display({
   subsets: ['latin'],
@@ -60,12 +59,11 @@ export const viewport: Viewport = {
   themeColor: '#000000',
 }
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  const stars = await getGitHubStars()
 
   return (
     <html
@@ -85,7 +83,7 @@ export default async function RootLayout({
           <div className="flex min-h-screen">
             <Sidebar />
             <main className="flex-1 min-w-0">
-              <Header stars={stars} />
+              <Header />
               {children}
             </main>
           </div>

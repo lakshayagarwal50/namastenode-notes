@@ -57,7 +57,7 @@ application/
 ├── components/
 │   ├── sidebar.tsx             # Server wrapper — calls getSeasons()
 │   ├── sidebar-client.tsx      # Client: collapsible nav, mobile overlay, completion checkmarks, progress bar, reset button
-│   ├── header.tsx              # Sticky header with GitHub stars + SearchTrigger + ShortcutsTrigger + ThemeToggle + attribution
+│   ├── header.tsx              # Sticky header with GitHub link + SearchTrigger + ShortcutsTrigger + ThemeToggle + attribution
 │   ├── markdown-renderer.tsx   # Async RSC: Shiki dual-theme highlighted react-markdown + HeadingAnchor
 │   ├── table-of-contents.tsx   # Client: sticky TOC with intersection observer, active heading, scroll % indicator
 │   ├── chapter-nav.tsx         # Prev/Next chapter links with read time
@@ -84,7 +84,6 @@ application/
 │   └── use-bookmark.ts         # useLastVisited, useBookmark, useContinueReading, useCompletedChapters hooks
 ├── lib/
 │   ├── chapters.ts             # ALL content parsing — the core of the app
-│   ├── github.ts               # Fetches GitHub star count (cached 1h)
 │   └── tabs.ts                 # Tab marker parsing (walkTabs, tabsToHtml) — shared by chapters.ts and the renderer
 ├── types/
 │   └── chapter.ts              # Chapter, ChapterMeta, Season, TocHeading interfaces
@@ -164,7 +163,7 @@ Before Dec 2026, a bug produced `s2-201-...` / `s3-301-...` (season digit repeat
 | `rehype-raw` | Allows raw HTML output from Shiki to pass through react-markdown |
 | `shiki` | Build-time syntax highlighting via `codeToHtml()` |
 | `fuse.js` | Client-side fuzzy search in `SearchModal` |
-| `lucide-react` | Icons (Github, Star, Search, etc.) |
+| `lucide-react` | Icons (Github, Search, etc.) |
 
 ## Build scripts
 
@@ -369,7 +368,7 @@ Gotchas when writing diagrams in chapter notes:
 - Hamburger button: `fixed top-3 left-4 z-50 md:hidden` — vertically aligned with header `py-3`
 - Header main row: `pl-14 pr-6 md:px-12 py-3` — `pl-14` clears the hamburger on mobile
 - Header attribution: `hidden sm:block` in main row (desktop); `sm:hidden` second row below buttons (mobile)
-- GitHub star count: `hidden sm:block` — hidden on mobile to prevent overflow
+- GitHub button: icon-only on mobile (label `hidden sm:inline`); no star count, removed on purpose
 - Mobile drawer: `fixed inset-0 z-50`, panel `w-72`, backdrop closes on click
 
 ## TOC duplicate heading dedup
