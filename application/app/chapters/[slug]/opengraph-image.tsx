@@ -100,7 +100,7 @@ export default async function Image({
             marginBottom: 24,
           }}
         >
-          {chapter.seasonLabel} · Chapter {chapter.number}
+          {`${chapter.seasonLabel} · Chapter ${chapter.number}`}
         </div>
 
         {/* Chapter title */}

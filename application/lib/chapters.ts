@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import type { Chapter, ChapterMeta, TocHeading, Season } from '@/types/chapter'
+import { walkTabs } from './tabs'
 
 const CONTENT_ROOT = path.join(process.cwd(), '..')
 
@@ -59,7 +60,8 @@ function parseDirName(dirName: string): {
 
 export function dirNameToSlug(dirName: string): string {
   const { season, number, title } = parseDirName(dirName)
-  const prefix = season === 1 ? number : `s${season}-${number.replace('S', '').replace(/\s+/g, '')}`
+  // number is "01" (season 1) or "S2 01" → prefix "01" / "s2-01"
+  const prefix = season === 1 ? number : `s${season}-${number.split(' ')[1]}`
   const titleSlug = title
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, '')
@@ -86,12 +88,11 @@ function computeReadTime(content: string): number {
 
 function extractHeadings(markdown: string): TocHeading[] {
   const headings: TocHeading[] = []
-  const lines = markdown.split('\n')
   const slugCount = new Map<string, number>()
 
-  for (const line of lines) {
+  walkTabs(markdown, (line, tab) => {
     const match = line.match(/^(#{2,4})\s+(.+?)\s*$/)
-    if (!match) continue
+    if (!match) return
 
     const level = match[1].length
     // Strip ** bold markers and other markdown formatting
@@ -105,8 +106,8 @@ function extractHeadings(markdown: string): TocHeading[] {
     slugCount.set(base, count + 1)
     const slug = count === 0 ? base : `${base}-${count}`
 
-    headings.push({ text, slug, level })
-  }
+    headings.push(tab ? { text, slug, level, tab } : { text, slug, level })
+  })
 
   return headings
 }
@@ -129,7 +130,9 @@ export function getChapterBySlug(slug: string): Chapter | null {
   }
 
   const readmePath = path.join(CONTENT_ROOT, dirName, 'README.md')
-  const content = fs.readFileSync(readmePath, 'utf-8')
+  // The README's leading "# Chapter ..." H1 is for GitHub; the page header
+  // already shows the title, so drop it here.
+  const content = fs.readFileSync(readmePath, 'utf-8').replace(/^\s*# [^\n]*\n+/, '')
   const { season, number, title } = parseDirName(dirName)
   const headings = extractHeadings(content)
 

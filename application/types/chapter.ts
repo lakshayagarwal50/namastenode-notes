@@ -2,6 +2,8 @@ export interface TocHeading {
   text: string
   slug: string
   level: number
+  /** Set when the heading sits inside a tab (see lib/tabs.ts); the TOC hides it while that tab is closed */
+  tab?: { group: number; index: number }
 }
 
 export interface Chapter {

@@ -303,6 +303,96 @@ So: index the fields your **frequent queries filter and sort on**, check with `e
 > [!TIP]
 > In production, many teams turn Mongoose's `autoIndex` **off** and create indexes deliberately (with a migration script or in Atlas), because building an index on a large collection can be slow and resource-heavy.
 
+## Try it on its own
+
+The three tools of this chapter (logical operators, `pre("save")` hooks and compound indexes) work on any collection. This script uses a tiny "follow" model instead of connection requests, so you can run it without the DevTinder project.
+
+It uses **mongodb-memory-server**, which starts a throwaway MongoDB inside the script, so you need no Atlas account and no local install:
+
+```bash
+mkdir try-it && cd try-it
+npm init -y
+npm install mongoose mongodb-memory-server
+```
+
+(The first run downloads a MongoDB binary, so it takes a minute.)
+
+```javascript
+// query-demo.js: $or / $and, a pre("save") hook, and a compound index
+const mongoose = require("mongoose");
+const { MongoMemoryServer } = require("mongodb-memory-server");
+
+const followSchema = new mongoose.Schema({
+  from: { type: String, required: true },
+  to: { type: String, required: true },
+});
+
+// runs before every save(); throwing an error cancels the save (Mongoose 9: no next)
+followSchema.pre("save", function () {
+  if (this.from === this.to) throw new Error("You can't follow yourself");
+});
+
+// compound index: fast lookups by (from, to), and no duplicate pairs
+followSchema.index({ from: 1, to: 1 }, { unique: true });
+
+const Follow = mongoose.model("Follow", followSchema);
+
+async function main() {
+  const mongo = await MongoMemoryServer.create(); // a throwaway MongoDB in memory
+  await mongoose.connect(mongo.getUri());
+  await Follow.init(); // wait until the indexes are built
+
+  await Follow.create([{ from: "asha", to: "ravi" }, { from: "ravi", to: "meera" }]);
+
+  // $or: any condition may match. "Is there a follow between asha and ravi, either direction?"
+  const between = await Follow.find({
+    $or: [{ from: "asha", to: "ravi" }, { from: "ravi", to: "asha" }],
+  });
+  console.log("$or found:", between.length);
+
+  // $and: every condition must match (same as listing both fields in one object)
+  const exact = await Follow.find({ $and: [{ from: "ravi" }, { to: "meera" }] });
+  console.log("$and found:", exact.length);
+
+  try {
+    await Follow.create({ from: "meera", to: "meera" });
+  } catch (err) {
+    console.log("pre hook:", err.message);
+  }
+
+  try {
+    await Follow.create({ from: "asha", to: "ravi" });
+  } catch (err) {
+    console.log("unique index:", err.code); // 11000 = duplicate key
+  }
+
+  // explain() shows how MongoDB ran the query: IXSCAN = it used an index
+  const plan = await Follow.find({ from: "asha", to: "ravi" }).explain();
+  console.log("plan:", plan.queryPlanner.winningPlan.inputStage.stage);
+
+  await mongoose.disconnect();
+  await mongo.stop();
+}
+
+main();
+```
+
+Run `node query-demo.js`:
+
+```
+$or found: 1
+$and found: 1
+pre hook: You can't follow yourself
+unique index: 11000
+plan: IXSCAN
+```
+
+- **`$or`** finds the asha → ravi follow, and would also find ravi → asha. That's the "is there already a request between these two users, in either direction?" check from this chapter.
+- **`$and`** needs every condition to match. Writing `{ from: "ravi", to: "meera" }` means the same thing; `$and` matters when you combine several `$or` groups.
+- The **`pre("save")` hook** stops the bad document before it reaches the database. `create()` calls `save()`, so the hook runs.
+- The **unique compound index** rejects a second asha → ravi document with error code `11000` (duplicate key).
+- **`explain()`** reports `IXSCAN` (index scan): MongoDB used the `{ from: 1, to: 1 }` index. Without the index it would say `COLLSCAN`, meaning it read every document.
+
 ---
 
 ## Common mistakes

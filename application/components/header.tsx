@@ -11,7 +11,7 @@ interface HeaderProps {
 export function Header({ stars }: HeaderProps) {
   return (
     <header className="sticky top-0 z-40 bg-background border-b border-border-light">
-      <div className="flex items-center justify-between pl-14 pr-6 md:px-12 py-3">
+      <div className="flex items-center justify-between pl-16 pr-4 sm:pr-6 md:px-12 py-3">
 
         {/* Left: attribution */}
         <p className="hidden sm:block font-mono text-[10px] tracking-widest text-muted-foreground">
@@ -29,7 +29,7 @@ export function Header({ stars }: HeaderProps) {
         </p>
 
         {/* Right: Search + Theme + JS CTA + GitHub */}
-        <div className="flex items-center gap-3 ml-auto">
+        <div className="flex items-center gap-2 sm:gap-3 ml-auto">
 
           {/* Search */}
           <SearchTrigger />
@@ -46,9 +46,9 @@ export function Header({ stars }: HeaderProps) {
             href="https://namaste-javascript.vercel.app/"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono tracking-wide border border-border hover:bg-foreground hover:text-background transition-colors duration-100"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono tracking-wide border border-border hover:bg-foreground hover:text-background transition-colors duration-100"
           >
-            <span className="hidden sm:inline">Learn </span>JavaScript →
+            Learn JavaScript →
           </a>
 
           {/* GitHub */}
@@ -56,11 +56,11 @@ export function Header({ stars }: HeaderProps) {
             href="https://github.com/akshadjaiswal/Namaste-Nodejs"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-mono tracking-wide border border-border hover:bg-foreground hover:text-background transition-colors duration-100"
+            className="inline-flex items-center gap-2 px-2 sm:px-3 py-1.5 text-xs font-mono tracking-wide border border-border hover:bg-foreground hover:text-background transition-colors duration-100"
             aria-label="View on GitHub"
           >
             <Github size={14} strokeWidth={1.5} />
-            <span>GitHub</span>
+            <span className="hidden sm:inline">GitHub</span>
             {stars != null && (
               <>
                 <span className="hidden sm:block w-px h-3 bg-current opacity-30" />
@@ -74,7 +74,7 @@ export function Header({ stars }: HeaderProps) {
       </div>
 
       {/* Mobile attribution row */}
-      <div className="sm:hidden pl-14 pr-4 pb-2 border-t border-border-light">
+      <div className="sm:hidden flex items-center justify-between gap-3 px-4 py-2 border-t border-border-light">
         <p className="font-mono text-[10px] tracking-widest text-muted-foreground">
           Based on Namaste Node.js by Akshay Saini.{' '}
           Docs by{' '}
@@ -88,6 +88,14 @@ export function Header({ stars }: HeaderProps) {
           </a>
           .
         </p>
+        <a
+          href="https://namaste-javascript.vercel.app/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0 font-mono text-[10px] tracking-widest author-link"
+        >
+          Learn JS →
+        </a>
       </div>
     </header>
   )

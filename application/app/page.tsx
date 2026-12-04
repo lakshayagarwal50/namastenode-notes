@@ -19,7 +19,7 @@ export default function Home() {
         </h1>
         <div className="h-2 bg-foreground mt-8 mb-6" />
         <p className="font-body text-lg md:text-xl leading-relaxed max-w-2xl">
-          34 chapters across 3 seasons. From the fundamentals of the V8 engine
+          35 chapters across 3 seasons. From the fundamentals of the V8 engine
           and event loop to building and deploying a full-stack application.
         </p>
       </header>

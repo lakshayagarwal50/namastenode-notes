@@ -248,4 +248,4 @@ Different projects may need different Node.js versions. A version manager lets y
 
 ## What's next
 
-So far your code lives in a single file. Real projects are split across many files. In [Chapter 04: module.export & require](../Chapter%2004%20-%20module.export%20%26%20require/README.md) you'll learn how files share code with `module.exports` and `require`, and how that compares to the newer `import` / `export` syntax.
+So far your code lives in a single file. Real projects are split across many files. In [Chapter 04: module.export & require](../Chapter%2004%20-%20module.export%20%26%20require/README.md) you'll learn how files share code with `import` / `export` (the modern standard, also used in React), and how to read the older `require` / `module.exports` style.

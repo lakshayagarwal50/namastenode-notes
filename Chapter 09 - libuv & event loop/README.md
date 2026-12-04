@@ -64,6 +64,7 @@ flowchart TD
         direction LR
         NT["1. process.nextTick queue"] --> PR["2. Promise microtask queue"]
     end
+    X ~~~ Micro
 ```
 
 <details>

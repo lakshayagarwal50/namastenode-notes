@@ -48,7 +48,7 @@ export default function Image() {
             fontWeight: 400,
           }}
         >
-          34 chapters across 3 seasons — Complete Node.js documentation
+          35 chapters across 3 seasons — Complete Node.js documentation
         </div>
       </div>
     ),

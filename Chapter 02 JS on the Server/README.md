@@ -99,7 +99,7 @@ flowchart TB
 </details>
 
 > [!NOTE]
-> **ECMAScript** is the official standard that defines the JavaScript language. V8 implements ECMAScript. Things like `console.log`, `setTimeout` and `require` are **not** part of ECMAScript: browsers and Node.js each add them. That's why `setTimeout` exists in both, while `fs` exists only in Node.js.
+> **ECMAScript** is the official standard that defines the JavaScript language. V8 implements ECMAScript. Things like `console.log`, `setTimeout` and `require` are **not** part of ECMAScript: browsers and Node.js each add them. (`import` / `export` **are** part of ECMAScript, so V8 itself understands them; Node.js only finds and reads the files. [Chapter 05](../Chapter%2005%20-%20Diving%20in%20to%20NodeJS%20github%20repo/README.md#who-does-what-v8-vs-nodejs) shows how.) That's why `setTimeout` exists in both, while `fs` exists only in Node.js.
 
 ---
 
@@ -216,7 +216,7 @@ An **Abstract Syntax Tree** is a tree representation of your code's structure th
 <details>
 <summary><b>Q5.</b> What is ECMAScript, and how is it related to JavaScript and Node.js?</summary>
 
-**ECMAScript** is the standard that defines the JavaScript language (syntax, types, Promises, classes...). JavaScript is the most well-known implementation of it. V8 implements ECMAScript, and Node.js adds non-standard APIs on top, like `fs`, `http` and `require`. That's why those exist in Node but not in the language standard.
+**ECMAScript** is the standard that defines the JavaScript language (syntax, types, Promises, classes...). JavaScript is the most well-known implementation of it. V8 implements ECMAScript, and Node.js adds non-standard APIs on top, like `fs`, `http` and `require`. That's why those exist in Node but not in the language standard. Modules written with `import` / `export`, on the other hand, **are** standard: V8 parses and links them, and Node.js supplies the files.
 
 </details>
 

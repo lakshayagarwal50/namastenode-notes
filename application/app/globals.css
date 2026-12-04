@@ -259,6 +259,12 @@
   }
 }
 
+/* Tabs (components/chapter-tabs.tsx): headings inside a tab scroll into view
+   below the sticky header + sticky tab bar */
+.chapter-tab-panel :is(h2, h3, h4) {
+  scroll-margin-top: calc(var(--header-h, 55px) + 56px);
+}
+
 @media print {
   /* Hide chrome — only show the article content */
   aside,
@@ -285,6 +291,9 @@
     max-width: 100% !important;
     width: 100% !important;
   }
+
+  /* Tabs: print every tab, one after another */
+  .chapter-tab-panel[hidden] { display: block !important; }
 
   /* Force readable colors on code blocks */
   .shiki-dark { display: none !important; }

@@ -284,6 +284,66 @@ profileRouter.patch("/profile/password", userAuth, async (req, res) => {
 
 Asking for the **current** password protects users who leave a device logged in: someone who sits down at their laptop can't lock them out.
 
+## Try it on its own
+
+Routers are not specific to DevTinder. This file builds two routers, `books` and `users`, and mounts them on one app. In a real project each router goes in its own file under `routes/`, exactly like `authRouter` above:
+
+```bash
+npm install express
+```
+
+```javascript
+// router-demo.js: two routers mounted on one app
+const express = require("express");
+const app = express();
+
+// --- would be routes/books.js ---
+const booksRouter = express.Router();
+booksRouter.use((req, res, next) => {
+  console.log("booksRouter saw", req.method, req.originalUrl, "→ path inside router:", req.path);
+  next();
+});
+booksRouter.get("/", (req, res) => res.json(["Clean Code", "Node.js Design Patterns"]));
+booksRouter.get("/:id", (req, res) => res.json({ book: req.params.id }));
+
+// --- would be routes/users.js ---
+const usersRouter = express.Router();
+usersRouter.get("/", (req, res) => res.json(["Asha", "Ravi"]));
+
+// --- app.js: mount each router at a prefix ---
+app.use("/books", booksRouter);
+app.use("/users", usersRouter);
+
+app.listen(3000, () => console.log("Listening on 3000"));
+```
+
+Run `node router-demo.js`, then:
+
+```bash
+curl localhost:3000/books
+curl localhost:3000/books/42
+curl localhost:3000/users
+curl localhost:3000/orders
+```
+
+Output:
+
+```
+["Clean Code","Node.js Design Patterns"]
+{"book":"42"}
+["Asha","Ravi"]
+...Cannot GET /orders   (Express's default 404 page)
+```
+
+and in the server terminal:
+
+```
+booksRouter saw GET /books → path inside router: /
+booksRouter saw GET /books/42 → path inside router: /42
+```
+
+That log shows the key idea: **mounting strips the prefix**. The app sends everything starting with `/books` to `booksRouter`, and inside the router the path starts again from `/`. So the router file never repeats `/books`, and you could mount the same router at `/v2/books` without changing it. The router's own middleware (the logger) only runs for its requests, never for `/users`.
+
 ---
 
 ## Common mistakes

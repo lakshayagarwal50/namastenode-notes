@@ -215,6 +215,71 @@ Using the `_id` index, this is equally fast on page 1 and page 10,000. It's what
 | Stable when data changes | items can shift between pages | stable |
 | Good for | admin tables with page numbers | feeds, infinite scroll |
 
+## Try it on its own
+
+The feed is really two general techniques: **exclude what the user has already seen** (`$nin`) and **return one page at a time** (`skip` + `limit`). Here they are on a plain product list, with no users or connection requests involved.
+
+It uses **mongodb-memory-server**, which starts a throwaway MongoDB inside the script, so you need no Atlas account and no local install:
+
+```bash
+mkdir try-it && cd try-it
+npm init -y
+npm install mongoose mongodb-memory-server
+```
+
+(The first run downloads a MongoDB binary, so it takes a minute.)
+
+```javascript
+// feed-demo.js: hide some documents with $nin, then paginate with skip/limit
+const mongoose = require("mongoose");
+const { MongoMemoryServer } = require("mongodb-memory-server");
+
+const Product = mongoose.model("Product", new mongoose.Schema({ name: String }));
+
+async function main() {
+  const mongo = await MongoMemoryServer.create();
+  await mongoose.connect(mongo.getUri());
+
+  const names = ["Pen", "Book", "Lamp", "Mug", "Bag", "Cap", "Fan"];
+  const products = await Product.create(names.map((name) => ({ name })));
+
+  // the user already saw these two: collect their ids in a Set (no duplicates)
+  const seen = new Set([products[1]._id.toString(), products[3]._id.toString()]);
+
+  async function getPage(page, limit) {
+    const skip = (page - 1) * limit; // page 1 → skip 0, page 2 → skip 3...
+    return Product.find({ _id: { $nin: [...seen] } }) // $nin = "not in this list"
+      .sort({ _id: 1 }) // a fixed order, so pages don't overlap
+      .skip(skip)
+      .limit(limit)
+      .lean();
+  }
+
+  for (const page of [1, 2, 3]) {
+    const items = await getPage(page, 3);
+    console.log(`page ${page}:`, items.map((p) => p.name));
+  }
+
+  await mongoose.disconnect();
+  await mongo.stop();
+}
+
+main();
+```
+
+Run `node feed-demo.js`:
+
+```
+page 1: [ 'Pen', 'Lamp', 'Bag' ]
+page 2: [ 'Cap', 'Fan' ]
+page 3: []
+```
+
+- `Book` and `Mug` never appear: their ids are in the `seen` set, and **`$nin`** ("not in") filters them out inside the database.
+- **Pagination** uses `skip = (page - 1) * limit`. Page 1 skips 0, page 2 skips 3. Page 2 has only two items because just five products are left.
+- An **empty page** means the client has reached the end. The DevTinder UI shows "No new users found!" at that point ([Chapter S2 17: DevTinder UI - Part 3](../Chapter%20S2%2017%20DevTinder%20UI%20-%20Part%203/README.md)).
+- **`sort`** gives the results a fixed order. Without it, MongoDB doesn't promise the same order on every query, so an item could show up on two pages or on none.
+
 ---
 
 ## Common mistakes

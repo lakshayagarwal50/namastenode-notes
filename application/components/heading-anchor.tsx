@@ -21,7 +21,7 @@ export function HeadingAnchor({ id }: { id: string }) {
       onClick={handleClick}
       aria-label="Copy link to section"
       title={copied ? 'Link copied!' : 'Copy link to section'}
-      className="inline-flex items-center ml-2 opacity-0 group-hover:opacity-60 hover:!opacity-100 transition-opacity duration-100 text-muted-foreground"
+      className="inline-flex items-center ml-2 align-middle opacity-0 group-hover:opacity-60 hover:!opacity-100 transition-opacity duration-100 text-muted-foreground"
     >
       <Link2 size={14} strokeWidth={1.5} />
     </a>

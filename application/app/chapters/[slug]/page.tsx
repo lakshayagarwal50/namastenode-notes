@@ -11,6 +11,9 @@ import { PrintButton } from '@/components/print-button'
 import { ScrollToTop } from '@/components/scroll-to-top'
 import { ChapterShortcuts } from '@/components/chapter-shortcuts'
 
+// Every chapter is pre-rendered; any other slug is a real 404.
+export const dynamicParams = false
+
 export function generateStaticParams() {
   const chapters = getAllChapters()
   return chapters.map((ch) => ({ slug: ch.slug }))

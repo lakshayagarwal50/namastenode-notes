@@ -320,6 +320,80 @@ Larger apps often use **two** tokens:
 
 If an access token is stolen, it's useful for minutes, not days. Refresh tokens can be stored in the database, so they **can** be revoked. DevTinder keeps it simple with one token valid for a day.
 
+## Try it on its own
+
+Here is the whole login flow from this chapter in one file, with no DevTinder code and no database (users live in an array). Run it to see cookies and JWTs work before you wire them into a real project:
+
+```bash
+npm install express cookie-parser jsonwebtoken bcryptjs
+```
+
+```javascript
+// auth-demo.js: login with a JWT in a cookie, then a protected route
+const express = require("express");
+const cookieParser = require("cookie-parser");
+const jwt = require("jsonwebtoken");
+const bcrypt = require("bcryptjs");
+
+const SECRET = "change-me"; // in real apps: process.env.JWT_SECRET
+const app = express();
+app.use(express.json());
+app.use(cookieParser()); // fills req.cookies
+
+// a fake "database": one user whose password is "secret123"
+const users = [{ id: 1, email: "asha@example.com", passwordHash: bcrypt.hashSync("secret123", 10) }];
+
+app.post("/login", async (req, res) => {
+  const user = users.find((u) => u.email === req.body.email);
+  const ok = user && (await bcrypt.compare(req.body.password, user.passwordHash));
+  if (!ok) return res.status(401).json({ error: "Invalid credentials" });
+
+  const token = jwt.sign({ id: user.id }, SECRET, { expiresIn: "1h" });
+  res.cookie("token", token, { httpOnly: true, sameSite: "strict" });
+  res.json({ message: "Logged in" });
+});
+
+// middleware: let the request through only with a valid token
+function requireAuth(req, res, next) {
+  try {
+    const { id } = jwt.verify(req.cookies.token, SECRET); // throws if missing, forged or expired
+    req.user = users.find((u) => u.id === id);
+    next();
+  } catch {
+    res.status(401).json({ error: "Please log in" });
+  }
+}
+
+app.get("/profile", requireAuth, (req, res) => {
+  res.json({ email: req.user.email });
+});
+
+app.listen(3000, () => console.log("Listening on 3000"));
+```
+
+Run `node auth-demo.js`. In a second terminal, `curl` plays the browser. `-c jar.txt` saves cookies to a file and `-b jar.txt` sends them back, which is what a browser does for you automatically:
+
+```bash
+curl localhost:3000/profile
+curl -X POST localhost:3000/login -H "Content-Type: application/json" -d '{"email":"asha@example.com","password":"wrong"}'
+curl -c jar.txt -X POST localhost:3000/login -H "Content-Type: application/json" -d '{"email":"asha@example.com","password":"secret123"}'
+curl -b jar.txt localhost:3000/profile
+```
+
+Output:
+
+```
+{"error":"Please log in"}
+{"error":"Invalid credentials"}
+{"message":"Logged in"}
+{"email":"asha@example.com"}
+```
+
+- The first `/profile` fails: there is no cookie yet, so `jwt.verify` throws and `requireAuth` answers `401`.
+- A wrong password gets the **same vague message** as an unknown email, so attackers can't find out which emails exist.
+- After login, `jar.txt` holds the `token` cookie, marked `#HttpOnly_`: page JavaScript can't read it.
+- The last request sends the cookie back. `requireAuth` verifies it, puts the user on `req.user` and calls `next()`, so the route handler runs.
+
 ---
 
 ## Common mistakes

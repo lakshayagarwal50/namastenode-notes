@@ -9,7 +9,9 @@ import type { Components } from 'react-markdown'
 import { CopyButton } from './copy-button'
 import { HeadingAnchor } from './heading-anchor'
 import { MermaidDiagram } from './mermaid-diagram'
+import { ChapterTabs, TabPanel } from './chapter-tabs'
 import { dirNameToSlug } from '@/lib/chapters'
+import { tabsToHtml } from '@/lib/tabs'
 
 interface MarkdownRendererProps {
   content: string
@@ -129,28 +131,28 @@ function resolveChapterHref(href: string): string {
 }
 
 export async function MarkdownRenderer({ content, chapterSlug }: MarkdownRendererProps) {
-  const processedContent = await highlightCodeBlocks(content)
+  const processedContent = await highlightCodeBlocks(tabsToHtml(content))
 
   const components: Components = {
-    h1: ({ children, ...props }) => (
+    h1: ({ children, node: _node, ...props }) => (
       <h1 className="font-heading text-4xl md:text-5xl font-black tracking-tight mt-12 mb-6 leading-tight" {...props}>
         {children}
       </h1>
     ),
-    h2: ({ children, id, ...props }) => (
-      <h2 id={id} className="group font-heading text-2xl md:text-3xl font-bold tracking-tight mt-10 mb-4 pb-2 border-b-2 border-border dark:border-border-light flex items-baseline gap-1" {...props}>
+    h2: ({ children, id, node: _node, ...props }) => (
+      <h2 id={id} className="group font-heading text-2xl md:text-3xl font-bold tracking-tight mt-10 mb-4 pb-2 border-b-2 border-border dark:border-border-light break-words" {...props}>
         {children}
         {id && <HeadingAnchor id={id} />}
       </h2>
     ),
-    h3: ({ children, id, ...props }) => (
-      <h3 id={id} className="group font-heading text-xl md:text-2xl font-bold mt-8 mb-3 flex items-baseline gap-1" {...props}>
+    h3: ({ children, id, node: _node, ...props }) => (
+      <h3 id={id} className="group font-heading text-xl md:text-2xl font-bold mt-8 mb-3 break-words" {...props}>
         {children}
         {id && <HeadingAnchor id={id} />}
       </h3>
     ),
-    h4: ({ children, id, ...props }) => (
-      <h4 id={id} className="group font-heading text-lg font-semibold mt-6 mb-2 flex items-baseline gap-1" {...props}>
+    h4: ({ children, id, node: _node, ...props }) => (
+      <h4 id={id} className="group font-heading text-lg font-semibold mt-6 mb-2 break-words" {...props}>
         {children}
         {id && <HeadingAnchor id={id} />}
       </h4>
@@ -171,7 +173,20 @@ export async function MarkdownRenderer({ content, chapterSlug }: MarkdownRendere
     li: ({ children }) => (
       <li className="leading-relaxed">{children}</li>
     ),
-    div: ({ children, ...props }) => {
+    div: ({ children, node: _node, ...props }) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const p0 = props as any
+      // Tab groups: <!-- tabs --> markers, converted by tabsToHtml()
+      if (typeof p0['data-tabs'] === 'string') {
+        return (
+          <ChapterTabs group={Number(p0['data-tabs'])} labels={JSON.parse(decodeURIComponent(p0['data-labels']))}>
+            {children}
+          </ChapterTabs>
+        )
+      }
+      if (typeof p0['data-tab-panel'] === 'string') {
+        return <TabPanel id={p0['data-tab-panel']}>{children}</TabPanel>
+      }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const mermaidSrc = (props as any)['data-mermaid']
       if (typeof mermaidSrc === 'string') {
@@ -216,7 +231,7 @@ export async function MarkdownRenderer({ content, chapterSlug }: MarkdownRendere
         </div>
       )
     },
-    code: ({ className, children, ...props }) => {
+    code: ({ className, children, node: _node, ...props }) => {
       const isBlock = className?.startsWith('language-')
       if (isBlock) {
         return (

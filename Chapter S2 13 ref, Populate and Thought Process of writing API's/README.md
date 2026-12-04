@@ -268,6 +268,79 @@ for (const r of requests) {
 
 For heavy reporting queries, MongoDB's **`$lookup`** aggregation stage can do the join **inside** the database in a single round trip.
 
+## Try it on its own
+
+`ref` and `populate` are easiest to see with a classic example: books that point to their author. Nothing here depends on DevTinder.
+
+It uses **mongodb-memory-server**, which starts a throwaway MongoDB inside the script, so you need no Atlas account and no local install:
+
+```bash
+mkdir try-it && cd try-it
+npm init -y
+npm install mongoose mongodb-memory-server
+```
+
+(The first run downloads a MongoDB binary, so it takes a minute.)
+
+```javascript
+// populate-demo.js: ref + populate with authors and books
+const mongoose = require("mongoose");
+const { MongoMemoryServer } = require("mongodb-memory-server");
+
+const Author = mongoose.model("Author", new mongoose.Schema({ name: String, country: String }));
+
+const Book = mongoose.model(
+  "Book",
+  new mongoose.Schema({
+    title: String,
+    // store only the author's _id, and tell Mongoose which model it points to
+    author: { type: mongoose.Schema.Types.ObjectId, ref: "Author" },
+  })
+);
+
+async function main() {
+  const mongo = await MongoMemoryServer.create();
+  await mongoose.connect(mongo.getUri());
+
+  const ruskin = await Author.create({ name: "Ruskin Bond", country: "India" });
+  await Book.create({ title: "The Blue Umbrella", author: ruskin._id });
+
+  // without populate: author is just an ObjectId
+  const plain = await Book.findOne().lean();
+  console.log("plain:    ", plain.author);
+
+  // with populate: Mongoose runs a second query and swaps the id for the document
+  const full = await Book.findOne().populate("author").lean();
+  console.log("populated:", full.author);
+
+  // pick only the fields you need (always do this for user data)
+  const slim = await Book.findOne().populate("author", "name").lean();
+  console.log("slim:     ", slim.author);
+
+  await mongoose.disconnect();
+  await mongo.stop();
+}
+
+main();
+```
+
+Run `node populate-demo.js` (your ids will differ):
+
+```
+plain:     new ObjectId('6b122e5e90d318b5e4a804dc')
+populated: {
+  _id: new ObjectId('6b122e5e90d318b5e4a804dc'),
+  name: 'Ruskin Bond',
+  country: 'India',
+  __v: 0
+}
+slim:      { _id: new ObjectId('6b122e5e90d318b5e4a804dc'), name: 'Ruskin Bond' }
+```
+
+- The book stores **only the author's `_id`**. That's the "reference" in `ref`: like a library card that says "see shelf 12", not a copy of the whole book.
+- **`populate("author")`** tells Mongoose: "look in the `Author` model (from `ref`) for this id and put the document here." Behind the scenes that's a second query.
+- **`populate("author", "name")`** returns only the fields you list (plus `_id`). In DevTinder this is why `fromUserId` is populated with a safe field list, never with the password hash.
+
 ---
 
 ## Common mistakes

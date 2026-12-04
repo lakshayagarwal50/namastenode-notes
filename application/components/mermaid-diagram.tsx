@@ -22,8 +22,10 @@ function themeVariables() {
   return {
     darkMode: document.documentElement.classList.contains('dark'),
     background: bg,
-    fontFamily: 'var(--font-mono), ui-monospace, monospace',
-    fontSize: '14px',
+    // Resolve the next/font variable to real family names: Mermaid measures
+    // label text with this string, and can't measure with var(...).
+    fontFamily: `${getComputedStyle(document.body).getPropertyValue('--font-mono').trim() || 'ui-monospace'}, monospace`,
+    fontSize: '16px',
     primaryColor: muted,
     primaryTextColor: fg,
     primaryBorderColor: mutedFg,
@@ -85,6 +87,32 @@ interface Props {
   steps?: string
 }
 
+const MIN_INLINE_SCALE = 0.8
+
+// Left-to-right flowcharts are far wider than a phone. On narrow screens,
+// lay them out top-to-bottom instead so they fit the width at a readable size.
+function verticalOnNarrow(code: string, narrow: boolean): string {
+  if (!narrow) return code
+  return code
+    .replace(/^(\s*(?:flowchart|graph))\s+(?:LR|RL)\b/m, '$1 TD')
+    .replace(/^(\s*)direction\s+(?:LR|RL)\s*$/gm, '$1direction TB')
+    // Sequence notes: hard <br/> stops Mermaid's word-wrap, so the text spills
+    // out of the narrow note box. Let wrap do the line breaks instead.
+    .replace(/^(\s*Note\s.*)$/gm, (line) => line.replace(/<br\s*\/?>/gi, ' '))
+}
+
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)')
+    const update = () => setNarrow(mq.matches)
+    update()
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [])
+  return narrow
+}
+
 export function MermaidDiagram({ code, title, steps }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const id = 'mmd-' + useId().replace(/[^a-zA-Z0-9]/g, '')
@@ -92,6 +120,7 @@ export function MermaidDiagram({ code, title, steps }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [playing, setPlaying] = useState(true)
   const [open, setOpen] = useState(false)
+  const narrow = useNarrow()
   const stepList = parseSteps(steps)
 
   useEffect(() => {
@@ -100,16 +129,23 @@ export function MermaidDiagram({ code, title, steps }: Props) {
 
     async function render() {
       const mermaid = (await import('mermaid')).default
+      await document.fonts.ready // measure labels with the real font
       mermaid.initialize({
         startOnLoad: false,
         securityLevel: 'strict',
         theme: 'base',
         themeVariables: themeVariables(),
         flowchart: { curve: 'basis', htmlLabels: true },
-        sequence: { mirrorActors: false, showSequenceNumbers: true },
+        sequence: {
+          mirrorActors: false,
+          showSequenceNumbers: true,
+          // Phones: narrower participant boxes and wrapped messages, so a
+          // sequence diagram is a little wider than the screen, not 3x wider.
+          ...(narrow ? { width: 110, actorMargin: 24, wrap: true, messageMargin: 30, noteMargin: 6 } : {}),
+        },
       })
       try {
-        const { svg } = await mermaid.render(`${id}-${renderCount++}`, code)
+        const { svg } = await mermaid.render(`${id}-${renderCount++}`, verticalOnNarrow(code, narrow))
         if (!cancelled) {
           setSvg(svg)
           setError(null)
@@ -131,10 +167,34 @@ export function MermaidDiagram({ code, title, steps }: Props) {
       cancelled = true
       observer.disconnect()
     }
-  }, [code, id])
+  }, [code, id, narrow])
 
+  // Inline sizing: fit the column, but never shrink below MIN_INLINE_SCALE of
+  // the diagram's natural size, or labels become unreadable on phones. A wide
+  // diagram then scrolls sideways (and "Expand" shows it full screen).
+  const [scrollable, setScrollable] = useState(false)
   useEffect(() => {
-    if (ref.current && svg) ref.current.innerHTML = svg
+    const box = ref.current
+    if (!box || !svg) return
+    box.innerHTML = svg
+    const el = box.querySelector('svg')
+    if (!el) return
+    const size = () => {
+      const vb = el.viewBox.baseVal
+      if (!vb || !vb.width || !vb.height) return
+      const avail = box.clientWidth - 32 // p-4 padding
+      const scale = Math.min(1, Math.max(avail / vb.width, MIN_INLINE_SCALE))
+      el.style.width = `${vb.width * scale}px`
+      el.style.height = `${vb.height * scale}px`
+      el.style.maxWidth = 'none'
+      el.style.flexShrink = '0'
+      el.style.margin = '0 auto'
+      setScrollable(vb.width * scale > avail + 1)
+    }
+    size()
+    const ro = new ResizeObserver(size)
+    ro.observe(box)
+    return () => ro.disconnect()
   }, [svg])
 
   if (error) {
@@ -177,9 +237,14 @@ export function MermaidDiagram({ code, title, steps }: Props) {
         >
           <div
             ref={ref}
-            className={`mermaid-diagram overflow-x-auto p-4 flex justify-center ${playing ? 'is-playing' : ''}`}
+            className={`mermaid-diagram overflow-x-auto p-4 flex ${playing ? 'is-playing' : ''}`}
           />
         </button>
+        {scrollable && (
+          <p className="md:hidden px-4 py-1.5 border-t border-border-light font-mono text-[10px] tracking-widest uppercase text-muted-foreground">
+            Swipe sideways · tap to expand
+          </p>
+        )}
       </figure>
 
       {open && svg && (
@@ -205,6 +270,18 @@ interface ViewerProps {
   onClose: () => void
 }
 
+// The SVG's position and size inside the scrollable box, in content pixels.
+function svgBox(box: HTMLElement, el: Element) {
+  const b = box.getBoundingClientRect()
+  const r = el.getBoundingClientRect()
+  return {
+    left: r.left - b.left + box.scrollLeft,
+    top: r.top - b.top + box.scrollTop,
+    width: r.width,
+    height: r.height,
+  }
+}
+
 function DiagramViewer({ svg, title, steps, playing, setPlaying, onClose }: ViewerProps) {
   const [active, setActive] = useState(0)
   const [zoom, setZoom] = useState(1)
@@ -212,6 +289,13 @@ function DiagramViewer({ svg, title, steps, playing, setPlaying, onClose }: View
   const closeRef = useRef<HTMLButtonElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
+  // Lowest zoom = whole diagram on screen (computed in size()).
+  const minZoomRef = useRef(0.5)
+  // While pinching: the diagram point (as a fraction of its size) that should
+  // stay under the fingers, and where the fingers are inside the box.
+  const anchorRef = useRef<{ fx: number; fy: number; mx: number; my: number } | null>(null)
+
+  const clampZoom = useCallback((z: number) => Math.min(Math.max(z, minZoomRef.current), 4), [])
 
   // Size the SVG in pixels: fit the screen, but never below ~1.5x the
   // diagram's natural size (unless that would overflow the width), so text
@@ -227,18 +311,98 @@ function DiagramViewer({ svg, title, steps, playing, setPlaying, onClose }: View
       const cw = Math.max(box.clientWidth - pad, 100)
       const ch = Math.max(box.clientHeight - pad, 100)
       const fit = Math.min(cw / vb.width, ch / vb.height)
-      const base = Math.max(fit, Math.min(1.5, cw / vb.width))
+      // At least natural size (1x) so labels stay readable on small screens;
+      // pan to see the rest.
+      const base = Math.max(fit, Math.min(1.5, cw / vb.width), 1)
+      minZoomRef.current = Math.min(0.5, fit / base)
       const scale = base * zoom
       el.style.width = `${vb.width * scale}px`
       el.style.height = `${vb.height * scale}px`
       el.style.maxWidth = 'none'
       el.style.margin = 'auto'
       el.style.flexShrink = '0'
+      // Keep the pinched point under the fingers
+      const a = anchorRef.current
+      if (a) {
+        const g = svgBox(box, el)
+        box.scrollLeft = g.left + a.fx * g.width - a.mx
+        box.scrollTop = g.top + a.fy * g.height - a.my
+      }
     }
     size()
     window.addEventListener('resize', size)
     return () => window.removeEventListener('resize', size)
   }, [zoom, svg])
+
+  // Pinch to zoom (touch) and ctrl/⌘ + wheel or trackpad pinch (desktop).
+  // One-finger panning is plain native scrolling of the box.
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box) return
+    const anchorAt = (clientX: number, clientY: number) => {
+      const el = canvasRef.current?.querySelector('svg')
+      if (!el) return null
+      const r = box.getBoundingClientRect()
+      const mx = clientX - r.left
+      const my = clientY - r.top
+      const g = svgBox(box, el)
+      return {
+        fx: (box.scrollLeft + mx - g.left) / g.width,
+        fy: (box.scrollTop + my - g.top) / g.height,
+        mx,
+        my,
+      }
+    }
+    let pinch: { dist: number; zoom: number } | null = null
+    const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)
+    const mid = (t: TouchList) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2]
+
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return
+      e.preventDefault()
+      const [x, y] = mid(e.touches)
+      anchorRef.current = anchorAt(x, y)
+      setZoom((z) => {
+        pinch = { dist: dist(e.touches), zoom: z }
+        return z
+      })
+    }
+    const onMove = (e: TouchEvent) => {
+      if (!pinch || e.touches.length !== 2) return
+      e.preventDefault()
+      const [x, y] = mid(e.touches)
+      const r = box.getBoundingClientRect()
+      if (anchorRef.current) {
+        anchorRef.current.mx = x - r.left
+        anchorRef.current.my = y - r.top
+      }
+      setZoom(clampZoom((pinch.zoom * dist(e.touches)) / pinch.dist))
+    }
+    const onEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        pinch = null
+        anchorRef.current = null
+      }
+    }
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return
+      e.preventDefault()
+      anchorRef.current = anchorAt(e.clientX, e.clientY)
+      setZoom((z) => clampZoom(z * Math.exp(-e.deltaY / 200)))
+    }
+    box.addEventListener('touchstart', onStart, { passive: false })
+    box.addEventListener('touchmove', onMove, { passive: false })
+    box.addEventListener('touchend', onEnd)
+    box.addEventListener('touchcancel', onEnd)
+    box.addEventListener('wheel', onWheel, { passive: false })
+    return () => {
+      box.removeEventListener('touchstart', onStart)
+      box.removeEventListener('touchmove', onMove)
+      box.removeEventListener('touchend', onEnd)
+      box.removeEventListener('touchcancel', onEnd)
+      box.removeEventListener('wheel', onWheel)
+    }
+  }, [clampZoom])
 
   const go = useCallback(
     (delta: number) => setActive((a) => Math.min(Math.max(a + delta, 0), steps.length - 1)),
@@ -253,15 +417,15 @@ function DiagramViewer({ svg, title, steps, playing, setPlaying, onClose }: View
       if (e.key === 'Escape') onClose()
       else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); go(1) }
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); go(-1) }
-      else if (e.key === '+' || e.key === '=') setZoom((z) => Math.min(z + 0.25, 3))
-      else if (e.key === '-') setZoom((z) => Math.max(z - 0.25, 0.5))
+      else if (e.key === '+' || e.key === '=') setZoom((z) => clampZoom(z + 0.25))
+      else if (e.key === '-') setZoom((z) => clampZoom(z - 0.25))
     }
     document.addEventListener('keydown', onKey)
     return () => {
       document.body.style.overflow = prevOverflow
       document.removeEventListener('keydown', onKey)
     }
-  }, [go, onClose])
+  }, [go, onClose, clampZoom])
 
   useEffect(() => {
     stepRefs.current[active]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
@@ -279,21 +443,21 @@ function DiagramViewer({ svg, title, steps, playing, setPlaying, onClose }: View
         <h2 className="font-heading text-lg md:text-xl font-bold truncate">{title}</h2>
         <div className="flex items-center gap-2 shrink-0 font-mono text-[10px] tracking-widest uppercase">
           <button
-            onClick={() => setZoom((z) => Math.max(z - 0.25, 0.5))}
+            onClick={() => { anchorRef.current = null; setZoom((z) => clampZoom(z - 0.25)) }}
             className="p-1.5 border border-border-light hover:bg-foreground hover:text-background"
             aria-label="Zoom out"
           >
             <Minus size={12} />
           </button>
           <button
-            onClick={() => setZoom(1)}
+            onClick={() => { anchorRef.current = null; setZoom(1) }}
             className="px-2 py-1 border border-border-light hover:bg-foreground hover:text-background min-w-[52px]"
             aria-label="Fit diagram to screen"
           >
             {Math.round(zoom * 100)}%
           </button>
           <button
-            onClick={() => setZoom((z) => Math.min(z + 0.25, 3))}
+            onClick={() => { anchorRef.current = null; setZoom((z) => clampZoom(z + 0.25)) }}
             className="p-1.5 border border-border-light hover:bg-foreground hover:text-background"
             aria-label="Zoom in"
           >
@@ -319,7 +483,10 @@ function DiagramViewer({ svg, title, steps, playing, setPlaying, onClose }: View
 
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
         {/* Diagram */}
-        <div ref={boxRef} className="flex-1 min-h-[40vh] min-w-0 overflow-auto bg-code">
+        <div ref={boxRef} className="relative flex-1 min-h-[40vh] min-w-0 overflow-auto overscroll-contain bg-code touch-pan-x touch-pan-y">
+          <p className="md:hidden sticky top-0 left-0 z-10 w-max px-2 py-1 bg-background/80 font-mono text-[10px] tracking-widest uppercase text-muted-foreground pointer-events-none">
+            Pinch to zoom · drag to move
+          </p>
           <div
             ref={canvasRef}
             className={`mermaid-diagram mermaid-viewer min-w-full min-h-full w-max flex p-8 ${playing ? 'is-playing' : ''}`}

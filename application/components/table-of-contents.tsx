@@ -2,12 +2,17 @@
 
 import { useEffect, useState } from 'react'
 import type { TocHeading } from '@/types/chapter'
+import { useActiveTabs } from './chapter-tabs'
 
 interface TableOfContentsProps {
   headings: TocHeading[]
 }
 
-export function TableOfContents({ headings }: TableOfContentsProps) {
+export function TableOfContents({ headings: allHeadings }: TableOfContentsProps) {
+  // Only list headings of the tabs that are currently open
+  const activeTab = useActiveTabs()
+  const headings = allHeadings.filter((h) => !h.tab || activeTab(h.tab.group) === h.tab.index)
+  const visibleKey = headings.map((h) => h.slug).join('|')
   const [activeId, setActiveId] = useState<string>('')
   const [scrollPct, setScrollPct] = useState(0)
 
@@ -39,7 +44,8 @@ export function TableOfContents({ headings }: TableOfContentsProps) {
       observer.disconnect()
       window.removeEventListener('scroll', onScroll)
     }
-  }, [headings])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleKey])
 
   if (headings.length === 0) return null
 

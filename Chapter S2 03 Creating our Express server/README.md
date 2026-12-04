@@ -194,6 +194,98 @@ app.get("/test", (req, res) => {
 
 A request to `/test` gets *"Catch-all!"*: `app.use("/")` matches every path, and it comes first. Fix it by putting **specific routes first** and broad ones last, or by using `app.get` instead of `app.use`.
 
+### Express vocabulary: words you'll see in every chapter
+
+These terms come up in every Express project, not only DevTinder. Learn them once here:
+
+| Term | What it is | Example |
+|---|---|---|
+| **app** | The object `express()` returns. You attach everything to it, then start it with `listen`. | `const app = express()` |
+| **route** | An HTTP **method** plus a **path** that your server answers. | `GET /users` |
+| **route handler** | The function that runs when a route matches. It receives `req` and `res`. | `(req, res) => res.send("hi")` |
+| **`req`** (request) | Everything the client sent: `req.method`, `req.path`, `req.params`, `req.query`, `req.body`, `req.headers`. | `req.params.id` |
+| **`res`** (response) | Your tools for answering: `res.send()`, `res.json()`, `res.status()`. Answer **once** per request. | `res.status(404).json({ error: "Not found" })` |
+| **middleware** | A function that runs **before** the handler, for many routes: logging, body parsing, auth checks. | `app.use(express.json())` |
+| **`next`** | The third argument of a middleware. Call `next()` to pass the request on to the next function. | `(req, res, next) => next()` |
+| **router** | A mini-app holding one group of routes, plugged into the main app. | `express.Router()` |
+| **mount** | Plugging a router or middleware in at a path. | `app.use("/users", usersRouter)` |
+
+Every request travels through these pieces in order. Express walks down your middleware and routes, top to bottom, until one of them sends a response:
+
+```mermaid
+flowchart TD
+    C["Client sends<br/>GET /users/7"] --> M1["Middleware 1<br/>express.json()"]
+    M1 -- "next()" --> M2["Middleware 2<br/>a logger"]
+    M2 -- "next()" --> R{"Does a route match<br/>method + path?"}
+    R -- "yes" --> H["Route handler<br/>reads req, calls res.json()"]
+    R -- "no" --> N["Express sends<br/>404 Not Found"]
+    H --> S["Response goes<br/>back to the client"]
+    N --> S
+```
+
+<details>
+<summary><b>Walkthrough:</b> How Express handles one request</summary>
+
+1. **The client sends a request.** A browser, Postman or `curl` sends `GET /users/7`. Express wraps it in a `req` object and creates an empty `res`.
+2. **Middleware 1 runs.** `express.json()` checks for a JSON body and, if there is one, puts the parsed object in `req.body`. Then it calls `next()`.
+3. **Middleware 2 runs.** Any other middleware, such as a logger, does its job and calls `next()`.
+4. **Express looks for a matching route.** It compares the method (`GET`) and path (`/users/7`) with your routes, top to bottom. `/users/:id` matches, so `req.params.id` is `"7"`.
+5. **The route handler answers.** It reads what it needs from `req` and calls `res.json(...)`. That ends the request.
+6. **No route matched?** Express sends its built-in `404 Not Found` response for you.
+7. **The response goes back.** The client receives the status code, headers and body.
+
+</details>
+
+Here is the whole picture in one file. It has no database and no DevTinder code, so you can run it as is (after `npm install express`):
+
+```javascript
+// try-express.js
+const express = require("express");
+const app = express();
+
+// middleware: runs for every request, then passes it on
+app.use(express.json());
+app.use((req, res, next) => {
+  console.log(req.method, req.path);
+  next();
+});
+
+const users = [{ id: 1, name: "Asha" }];
+
+// routes + handlers: read from req, answer with res
+app.get("/users/:id", (req, res) => {
+  const user = users.find((u) => u.id === Number(req.params.id));
+  if (!user) return res.status(404).json({ error: "User not found" });
+  res.json(user);
+});
+
+app.post("/users", (req, res) => {
+  const user = { id: users.length + 1, name: req.body.name };
+  users.push(user);
+  res.status(201).json(user);
+});
+
+app.listen(3000, () => console.log("Listening on 3000"));
+```
+
+Run `node try-express.js`, then try it from a second terminal:
+
+```bash
+curl localhost:3000/users/1
+curl localhost:3000/users/9
+curl -X POST localhost:3000/users -H "Content-Type: application/json" -d '{"name":"Ravi"}'
+```
+
+Output:
+
+```
+{"id":1,"name":"Asha"}
+{"error":"User not found"}
+{"id":2,"name":"Ravi"}
+```
+
+The server terminal prints `GET /users/1`, `GET /users/9` and `POST /users`, one line per request, from the logging middleware. The next chapters zoom into each piece: routes and `req` in [Chapter S2 04: Routing and Request handlers](../Chapter%20S2%2004%20Routing%20and%20Request%20handlers/README.md), and middleware and `next` in [Chapter S2 05: Middlewares and Error Handlers](../Chapter%20S2%2005%20Middlewares%20and%20Error%20Handlers/README.md).
+
 ---
 
 ## Step 5: Restart automatically while you code

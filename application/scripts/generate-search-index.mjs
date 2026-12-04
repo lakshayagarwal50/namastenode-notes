@@ -36,7 +36,7 @@ function parseDirName(dirName) {
 
 function dirNameToSlug(dirName) {
   const { season, number, title } = parseDirName(dirName)
-  const prefix = season === 1 ? number : `s${season}-${number.replace('S', '').replace(/\s+/g, '')}`
+  const prefix = season === 1 ? number : `s${season}-${number.split(' ')[1]}`
   const titleSlug = title
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, '')
@@ -60,6 +60,7 @@ const chapterDirs = entries
 function stripMarkdown(text) {
   return text
     .replace(/```[\s\S]*?```/g, '')        // fenced code blocks
+    .replace(/<!--[\s\S]*?-->/g, '')         // HTML comments (tab markers)
     .replace(/`[^`]+`/g, '')               // inline code
     .replace(/^#{1,6}\s+/gm, '')           // heading markers
     .replace(/!\[.*?\]\(.*?\)/g, '')        // images

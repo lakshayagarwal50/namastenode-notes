@@ -71,6 +71,7 @@ application/
 │   ├── theme-toggle.tsx        # 'use client' — Sun/Moon icon button in header
 │   ├── preset-picker.tsx       # 'use client' — color preset menu (Classic / Paper / Dim)
 │   ├── mermaid-diagram.tsx     # 'use client' — renders ```mermaid blocks, animated, theme-aware
+│   ├── chapter-tabs.tsx        # 'use client' — ChapterTabs / TabPanel for <!-- tabs --> sections + shared active-tab store
 │   ├── heading-anchor.tsx      # 'use client' — copy-link-to-section icon on headings
 │   ├── complete-button.tsx     # 'use client' — "Mark Complete" toggle; shows season-complete celebration banner
 │   ├── chapter-completion-badge.tsx  # 'use client' — amber checkmark on home page cards
@@ -84,7 +85,7 @@ application/
 ├── lib/
 │   ├── chapters.ts             # ALL content parsing — the core of the app
 │   ├── github.ts               # Fetches GitHub star count (cached 1h)
-│   └── utils.ts                # cn() utility (clsx + tailwind-merge)
+│   └── tabs.ts                 # Tab marker parsing (walkTabs, tabsToHtml) — shared by chapters.ts and the renderer
 ├── types/
 │   └── chapter.ts              # Chapter, ChapterMeta, Season, TocHeading interfaces
 ├── scripts/
@@ -119,6 +120,8 @@ Season 2 uses `s2-` prefix:
 
 Season 3 uses `s3-` prefix:
 - `s3-01-lanching-an-aws-instance-and-deploying-frontend`
+
+Before Dec 2026, a bug produced `s2-201-...` / `s3-301-...` (season digit repeated). `next.config.js` permanently redirects those old URLs, and `hooks/use-bookmark.ts` rewrites old slugs saved in localStorage. Keep both. `generate-search-index.mjs` builds slugs with its own copy of the prefix logic: keep it in sync with `dirNameToSlug()`.
 
 ## Data types
 
@@ -170,7 +173,7 @@ Season 3 uses `s3-` prefix:
 npm run dev       # Start dev server at localhost:3000
 npm run build     # Runs prebuild (images + search index) then Next.js build
 npm start         # Serve production build
-npm run lint      # ESLint
+npm run lint      # Type-check (tsc --noEmit); Next 16 removed `next lint`
 ```
 
 The `prebuild` script runs two scripts:
@@ -233,7 +236,7 @@ Markdown supports GitHub-style callout syntax inside `MarkdownRenderer`:
 
 `ContinueReading` (`components/continue-reading.tsx`) is a `'use client'` component rendered in the sidebar. It reads both localStorage keys and shows a "Continue reading" link to `nn_last_visited` and/or a "Bookmarked" link to `nn_bookmark`.
 
-localStorage key names for this app: `nn_last_visited`, `nn_bookmark`, `nn_completed`, `nn_theme`, `nn_preset`, `nn_sidebar`.
+localStorage key names for this app: `nn_last_visited`, `nn_bookmark`, `nn_completed`, `nn_theme`, `nn_preset`, `nn_sidebar`, `nn_tabs`.
 
 ## Dark mode — how it works
 
@@ -268,7 +271,7 @@ Each diagram should be followed directly by a walkthrough in this exact form (Gi
 </details>
 ```
 
-For sequence diagrams, refer to the numbered arrows ("Arrows 1–2: ..."), since `showSequenceNumbers` is on. Clicking a diagram opens `DiagramViewer` (inside `mermaid-diagram.tsx`): zoom buttons/`+`/`-`, step navigation with Prev/Next/arrow keys, `Esc` to close. The SVG is sized in pixels so text stays readable (fit to screen, but at least ~1.5x natural size when the width allows).
+For sequence diagrams, refer to the numbered arrows ("Arrows 1–2: ..."), since `showSequenceNumbers` is on. On narrow screens (<768px) `MermaidDiagram` re-renders `flowchart LR` as `TD`, tightens sequence diagrams (narrower actors, wrapped messages, notes without hard `<br/>`), and never draws a diagram below 80% of its natural size inline: wide ones scroll sideways with a "Swipe sideways" hint. The full-screen viewer never goes below natural size and supports pinch-to-zoom, one-finger panning and ctrl/⌘ + wheel. Mermaid gets the real font family (not `var(--font-mono)`) and waits for `document.fonts.ready`, or labels overflow their boxes. Clicking a diagram opens `DiagramViewer` (inside `mermaid-diagram.tsx`): zoom buttons/`+`/`-`, step navigation with Prev/Next/arrow keys, `Esc` to close. The SVG is sized in pixels so text stays readable (fit to screen, but at least ~1.5x natural size when the width allows).
 
 ## Chapter writing conventions
 
@@ -277,6 +280,28 @@ The chapter READMEs are written for **freshers**: every new term is defined, eac
 - **Cross-chapter links** are relative GitHub paths, e.g. `[Chapter 09: libuv & event loop](../Chapter%2009%20-%20libuv%20%26%20event%20loop/README.md#anchor)`. They work on GitHub, and `resolveChapterHref()` in `markdown-renderer.tsx` maps them to `/chapters/<slug>` on the site (also inside diagram walkthroughs). Never put such links inside code blocks.
 - **Interview questions** are `<details>` blocks: `<summary><b>Q1.</b> question?</summary>`, a blank line, the markdown answer, a blank line, `</details>`. Markdown is **not** parsed inside `<summary>`: write inline code as `<code>...</code>` and escape `<`/`>` as `&lt;`/`&gt;`. A raw `` `<Outlet />` `` there becomes a real (broken) HTML tag. Never put a `<details>` directly after a mermaid fence unless it's that diagram's walkthrough.
 - Facts that depend on library versions were verified against current releases (Express 5, Mongoose 9, Node 22, Tailwind 4 + DaisyUI 5, React Router 7). Notable ones the notes rely on: Mongoose 9 `pre` hooks receive no `next` (throw to reject); `useNewUrlParser`/`useUnifiedTopology` make Mongoose 9 `connect()` fail; Express 5 rejects `+ ? ( )` in string paths; ending an `http` response twice crashes the server on Node 22.
+
+## Tabbed sections — how they work
+
+A chapter README can show alternative versions of a section as tabs (Chapter 04 uses this: **ES Modules (recommended)** / **CommonJS** / **Compare & mix**). Markers are HTML comments, each on its own line at column 0:
+
+```
+<!-- tabs -->
+<!-- tab: ES Modules (recommended) -->
+...markdown...
+<!-- tab: CommonJS -->
+...markdown...
+<!-- /tabs -->
+```
+
+GitHub hides the comments and shows the tabs one after another, so start each tab with its own `##` heading to keep the GitHub view readable. On the site:
+
+- `tabsToHtml()` (`lib/tabs.ts`) turns the markers into `<div data-tabs>` / `<div data-tab-panel="group:index">` wrappers before Shiki runs; the `div` renderer in `markdown-renderer.tsx` maps them to `ChapterTabs` / `TabPanel`. Everything stays one react-markdown pass, so `rehype-slug` ids still match `extractHeadings()`.
+- `extractHeadings()` uses `walkTabs()` to tag each heading with `tab: { group, index }`; `TableOfContents` lists only headings of open tabs (via `useActiveTabs()` from `chapter-tabs.tsx`).
+- A `#hash` pointing into a hidden tab opens that tab and scrolls to it (on load and on `hashchange`), so cross-chapter links into any tab work.
+- The picked tab label is saved in `nn_tabs`; any tab group with a tab of that label opens on it.
+- The tab bar is sticky under the header (`--header-h` is measured from `<header>`); print shows all tabs.
+- Heading text should differ between tabs (e.g. "Common mistakes with ES Modules" / "Common mistakes with CommonJS") so anchors stay readable.
 
 ## Collapsible sidebar — how it works
 

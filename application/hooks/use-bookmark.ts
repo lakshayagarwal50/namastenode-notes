@@ -5,6 +5,24 @@ const LAST_VISITED_KEY = 'nn_last_visited'
 const BOOKMARK_KEY = 'nn_bookmark'
 const COMPLETED_KEY = 'nn_completed'
 
+// Season 2/3 slugs used to repeat the season digit ("s2-201-..."); they are
+// now "s2-01-...". Rewrite saved slugs once so progress and bookmarks survive.
+const fixSlug = (slug: string) => slug.replace(/^s([23])-\1(\d{2})-/, 's$1-$2-')
+if (typeof window !== 'undefined') {
+  try {
+    for (const key of [LAST_VISITED_KEY, BOOKMARK_KEY]) {
+      const v = localStorage.getItem(key)
+      if (v && fixSlug(v) !== v) localStorage.setItem(key, fixSlug(v))
+    }
+    const raw = localStorage.getItem(COMPLETED_KEY)
+    if (raw) {
+      const list: string[] = JSON.parse(raw)
+      const fixed = [...new Set(list.map(fixSlug))]
+      if (fixed.join() !== list.join()) localStorage.setItem(COMPLETED_KEY, JSON.stringify(fixed))
+    }
+  } catch {}
+}
+
 function dispatch(key: string) {
   window.dispatchEvent(new StorageEvent('storage', { key }))
 }

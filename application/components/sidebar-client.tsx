@@ -188,10 +188,10 @@ export function SidebarClient({ seasons }: SidebarClientProps) {
       {/* Mobile hamburger */}
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed top-3 left-4 z-50 md:hidden p-2 bg-background border border-border hover:bg-foreground hover:text-background transition-colors duration-100"
+        className="fixed top-[13px] left-4 z-50 md:hidden p-1 bg-background border border-border hover:bg-foreground hover:text-background transition-colors duration-100"
         aria-label="Open navigation"
       >
-        <Menu size={20} strokeWidth={1.5} />
+        <Menu size={18} strokeWidth={1.5} />
       </button>
 
       {/* Desktop sidebar */}
