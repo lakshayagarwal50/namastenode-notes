@@ -392,6 +392,7 @@ This app is a port of `Namaste-JavaScript/application/`. When making structural 
 ## Do not
 
 - Do NOT move content into `application/` — it must stay sourced from the parent repo
+- Do NOT add ISR (`revalidate`, `fetch` with `next.revalidate`) or request-time rendering for anything that reads chapter content. On Vercel the notes exist only at build time; a runtime re-render finds 0 chapters and serves an empty site / 404s. Every route must stay static (`○`/`●` in the build output, no `ƒ`, no Revalidate column).
 - Do NOT add a database or CMS — all content is static and parsed at build time
 - Do NOT add rounded corners or box shadows — the design is intentionally sharp
 - Do NOT change the slug format — slugs are stable URLs; changing them breaks bookmarks

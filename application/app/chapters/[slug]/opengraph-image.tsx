@@ -3,6 +3,11 @@ import fs from 'fs'
 import path from 'path'
 import { getChapterBySlug } from '@/lib/chapters'
 
+// Render every chapter's image at build time: on Vercel's servers the notes
+// (outside application/) aren't available at request time.
+export { generateStaticParams } from './page'
+export const dynamicParams = false
+
 export const alt = 'Namaste Node.js'
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
