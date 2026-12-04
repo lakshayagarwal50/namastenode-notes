@@ -24,7 +24,7 @@ const jetbrains = JetBrains_Mono({
   display: 'swap',
 })
 
-const siteUrl = 'https://namaste-nodejs.vercel.app'
+import { siteUrl } from '@/lib/site'
 
 export const metadata: Metadata = {
   title: {

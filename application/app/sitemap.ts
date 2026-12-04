@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { getAllChapters } from '@/lib/chapters'
 
-const siteUrl = 'https://namaste-nodejs.vercel.app'
+import { siteUrl } from '@/lib/site'
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const chapters = getAllChapters()
