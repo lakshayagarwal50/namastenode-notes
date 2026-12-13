@@ -9,6 +9,7 @@ import type { Components } from 'react-markdown'
 import { CopyButton } from './copy-button'
 import { HeadingAnchor } from './heading-anchor'
 import { MermaidDiagram } from './mermaid-diagram'
+import { VisualDiagram } from './visual-diagram'
 import { ChapterTabs, TabPanel } from './chapter-tabs'
 import { dirNameToSlug } from '@/lib/chapters'
 import { tabsToHtml } from '@/lib/tabs'
@@ -87,7 +88,17 @@ async function highlightCodeBlocks(markdown: string): Promise<string> {
     let end = fenceRe.lastIndex
     let replacement: string
 
-    if (lang === 'mermaid') {
+    if (lang === 'diagram') {
+      // Hand-laid-out diagram (components/visual-diagram.tsx): JSON spec.
+      // Chapter links inside it are GitHub-style paths; map them to site URLs.
+      try {
+        const spec = JSON.parse(code, (key, value) =>
+          key === 'href' && typeof value === 'string' ? resolveChapterHref(value) : value)
+        replacement = `<div data-visual="${encodeURIComponent(JSON.stringify(spec))}"></div>\n`
+      } catch (err) {
+        throw new Error(`Invalid \`\`\`diagram JSON: ${(err as Error).message}`)
+      }
+    } else if (lang === 'mermaid') {
       let attrs = `data-mermaid="${encodeURIComponent(code)}"`
       WALKTHROUGH_RE.lastIndex = end
       const walk = WALKTHROUGH_RE.exec(markdown)
@@ -186,6 +197,9 @@ export async function MarkdownRenderer({ content, chapterSlug }: MarkdownRendere
       }
       if (typeof p0['data-tab-panel'] === 'string') {
         return <TabPanel id={p0['data-tab-panel']}>{children}</TabPanel>
+      }
+      if (typeof p0['data-visual'] === 'string') {
+        return <VisualDiagram spec={JSON.parse(decodeURIComponent(p0['data-visual']))} />
       }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const mermaidSrc = (props as any)['data-mermaid']
