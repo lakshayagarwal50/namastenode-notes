@@ -789,7 +789,7 @@ const { calculateSum } = require("./sum.mjs"); // named exports work directly
 The one exception: an ES Module that uses **top-level `await`** can't be `require`d (`ERR_REQUIRE_ASYNC_MODULE`), because `require` must finish synchronously. Use `await import()` for those, which is also the only option on older Node.js versions. And if you ever need `require` inside an ES Module, `createRequire(import.meta.url)` from `node:module` makes one.
 
 > [!NOTE]
-> One more difference, about timing: at the top level of an ES Module, Promise callbacks run **before** `process.nextTick` callbacks, the opposite of CommonJS. [Chapter 09](../Chapter%2009%20-%20libuv%20%26%20event%20loop/README.md#in-es-modules-the-top-level-order-flips) explains why.
+> One more difference, about timing: up to Node.js 24, at the top level of an ES Module, Promise callbacks run **before** `process.nextTick` callbacks, the opposite of CommonJS. Since Node.js 26.14, that's only true for modules that use top-level `await`. [Chapter 09](../Chapter%2009%20-%20libuv%20%26%20event%20loop/README.md#es-modules-and-the-top-level-order) explains why.
 
 ### Which should you use?
 

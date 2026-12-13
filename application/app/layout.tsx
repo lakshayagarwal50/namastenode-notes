@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     template: '%s — Namaste Node.js',
   },
   description:
-    'Complete Node.js learning documentation — 35 chapters across 3 seasons, from fundamentals to deployment.',
+    'Complete Node.js learning documentation — 38 chapters across 3 seasons, from fundamentals to deployment.',
   icons: {
     icon: '/icon.svg',
   },
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Namaste Node.js',
     description:
-      'Complete Node.js learning documentation — 35 chapters across 3 seasons.',
+      'Complete Node.js learning documentation — 38 chapters across 3 seasons.',
     url: siteUrl,
     siteName: 'Namaste Node.js',
     type: 'website',
@@ -49,7 +49,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Namaste Node.js',
     description:
-      'Complete Node.js learning documentation — 35 chapters across 3 seasons.',
+      'Complete Node.js learning documentation — 38 chapters across 3 seasons.',
   },
 }
 

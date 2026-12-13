@@ -4,7 +4,7 @@ This file gives Claude (and any AI assistant) the context needed to work effecti
 
 ## What this app is
 
-A statically generated documentation site built with Next.js 16. It reads Node.js learning notes from the parent repository and presents them as a navigable, readable documentation site. There are 35 chapters total across 3 seasons.
+A statically generated documentation site built with Next.js 16. It reads Node.js learning notes from the parent repository and presents them as a navigable, readable documentation site. There are 38 chapters total across 3 seasons.
 
 The app lives at: `Namaste-Nodejs/application/`
 The parent repo root (content source) is: `Namaste-Nodejs/` (one level up via `process.cwd() + '/...'`)
@@ -15,7 +15,7 @@ Content is NOT stored inside `application/`. It is read at build time from the p
 
 | Season | Source | How parsed |
 |--------|--------|------------|
-| Season 1 (13 chapters) | `../Chapter 01 - Title/README.md` … `../Chapter 13 - Title/README.md` | Directory scan — each directory is one chapter page |
+| Season 1 (16 chapters) | `../Chapter 01 - Title/README.md` … `../Chapter 13 - Title/README.md`, plus `10.1`, `11.1`, `11.2` | Directory scan — each directory is one chapter page |
 | Season 2 (19 chapters) | `../Chapter S2 01 Title/README.md` … `../Chapter S2 19 Title/README.md` | Same directory scan, `S2` prefix distinguishes season |
 | Season 3 (3 chapters) | `../Chapter S3 01 Title/README.md` … `../Chapter S3 03 Title/README.md` | Same pattern, `S3` prefix |
 
@@ -32,10 +32,12 @@ Season 2 (no dash):       Chapter S2 01 Microservices vs Monolith - How to build
 Season 3:                 Chapter S3 01 Lanching an AWS Instance and Deploying frontend
 ```
 
-Primary regex: `/^Chapter\s+(S(\d)\s+)?(\d+)\s*[-–]\s*(.+)$/`
-Fallback regex: `/^Chapter\s+(S(\d)\s+)?(\d+)\s+(.+)$/`
+Primary regex: `/^Chapter\s+(S(\d)\s+)?(\d+(?:\.\d+)?)\s*[-–]\s*(.+)$/`
+Fallback regex: `/^Chapter\s+(S(\d)\s+)?(\d+(?:\.\d+)?)\s+(.+)$/`
 
 Both are handled in `parseDirName()` in `lib/chapters.ts`.
+
+**Decimal numbers insert a chapter without renumbering.** `Chapter 10.1 - ...` sorts between 10 and 11 (`parseFloat`), shows as "10.1", and gets the slug prefix `10-1-` (the dot becomes a dash). This keeps every existing slug stable. Current ones: `10.1` (Node.js internals, the full picture), `11.1` (how a request travels, HTTP methods & status codes), `11.2` (to-do API with plain Node.js, why Express). The same parsing lives in `lib/chapters.ts`, `scripts/generate-search-index.mjs` and `scripts/copy-chapter-images.mjs`: change all three together (`padNum()` pads only the whole-number part).
 
 ## Architecture
 
@@ -95,12 +97,12 @@ application/
     ├── fonts/
     │   └── PlayfairDisplay.ttf # Font for OG image generation — do NOT delete
     ├── chapter-images/         # Copied chapter images (auto-generated — do not edit)
-    └── search-index.json       # 35-entry search index (auto-generated — do not edit)
+    └── search-index.json       # 38-entry search index (auto-generated — do not edit)
 ```
 
 ### Key exported functions from `lib/chapters.ts`
 
-- `getAllChapters(): ChapterMeta[]` — flat list of all 35 chapters in order
+- `getAllChapters(): ChapterMeta[]` — flat list of all 38 chapters in order
 - `getChapterBySlug(slug: string): Chapter | null` — full chapter with content + headings + readTime
 - `getSeasons(): Season[]` — 3 seasons with nested chapter lists
 - `dirNameToSlug(dirName: string): string` — exported; used by `generate-search-index.mjs`
@@ -193,7 +195,7 @@ Code block wrapper classes: `overflow-x-auto bg-code border border-border-light 
 
 ## Search — how it works
 
-- At `prebuild`, `scripts/generate-search-index.mjs` writes `public/search-index.json` (35 entries).
+- At `prebuild`, `scripts/generate-search-index.mjs` writes `public/search-index.json` (38 entries).
 - Each entry now includes `content` — stripped plain text of the chapter body — in addition to `slug`, `title`, `number`, and `seasonLabel`.
 - `SearchTrigger` (in header) listens for the `/` key globally and manages open state.
 - `SearchModal` fetches `/search-index.json` once on open, initialises Fuse.js, and searches as the user types.
@@ -278,7 +280,7 @@ The chapter READMEs are written for **freshers**: every new term is defined, eac
 
 - **Cross-chapter links** are relative GitHub paths, e.g. `[Chapter 09: libuv & event loop](../Chapter%2009%20-%20libuv%20%26%20event%20loop/README.md#anchor)`. They work on GitHub, and `resolveChapterHref()` in `markdown-renderer.tsx` maps them to `/chapters/<slug>` on the site (also inside diagram walkthroughs). Never put such links inside code blocks.
 - **Interview questions** are `<details>` blocks: `<summary><b>Q1.</b> question?</summary>`, a blank line, the markdown answer, a blank line, `</details>`. Markdown is **not** parsed inside `<summary>`: write inline code as `<code>...</code>` and escape `<`/`>` as `&lt;`/`&gt;`. A raw `` `<Outlet />` `` there becomes a real (broken) HTML tag. Never put a `<details>` directly after a mermaid fence unless it's that diagram's walkthrough.
-- Facts that depend on library versions were verified against current releases (Express 5, Mongoose 9, Node 22, Tailwind 4 + DaisyUI 5, React Router 7). Notable ones the notes rely on: Mongoose 9 `pre` hooks receive no `next` (throw to reject); `useNewUrlParser`/`useUnifiedTopology` make Mongoose 9 `connect()` fail; Express 5 rejects `+ ? ( )` in string paths; ending an `http` response twice crashes the server on Node 22.
+- Facts that depend on library versions were verified against current releases (Express 5, Mongoose 9, Node 22, Tailwind 4 + DaisyUI 5, React Router 7). Notable ones the notes rely on: Mongoose 9 `pre` hooks receive no `next` (throw to reject); `useNewUrlParser`/`useUnifiedTopology` make Mongoose 9 `connect()` fail; Express 5 rejects `+ ? ( )` in string paths; ending an `http` response twice crashes the server on Node 22. Re-checked Dec 2026 on Node 20/22/24/26: since Node 26.14, ES Modules without top-level `await` are evaluated synchronously, so the top-level `nextTick`-vs-Promise order matches CommonJS (Chapter 09 explains both); Node moves to one major release a year from Node 27 (Chapters 01, 03); Express is 5.3.
 
 ## Tabbed sections — how they work
 
@@ -327,7 +329,7 @@ Gotchas when writing diagrams in chapter notes:
 
 `ChapterCompletionBadge` (`components/chapter-completion-badge.tsx`) — `'use client'` component on home page chapter cards. Renders an amber `bg-accent` checkmark overlay (`absolute top-2 right-2`) when the chapter is completed.
 
-`SidebarClient` reads `isCompleted()` per chapter to show `<Check>` icons. When `completedCount > 0`, shows a progress bar with `X / 35` counter and a `"Reset progress"` button above `ContinueReading`.
+`SidebarClient` reads `isCompleted()` per chapter to show `<Check>` icons. When `completedCount > 0`, shows a progress bar with an `X / <total>` counter and a `"Reset progress"` button above `ContinueReading`.
 
 ## Read time on chapter nav — how it works
 

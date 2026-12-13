@@ -11,7 +11,7 @@ Time to start the DevTinder backend. In this chapter you'll set up a Node.js pro
 > - how `app.use()` matches routes, and why **order matters**
 > - auto-restarting with `nodemon` or `node --watch`, and global vs local installs
 >
-> **Before you start:** read [Chapter 11: Creating the Server](../Chapter%2011%20-%20Creating%20the%20Server/README.md) (the `http` module). Code for the whole backend: [DevTinder backend repository](https://github.com/akshadjaiswal/devTinder-backend).
+> **Before you start:** read [Chapter 11: Creating the Server](../Chapter%2011%20-%20Creating%20the%20Server/README.md) (the `http` module) and [Chapter 11.2: A Todo API with Plain NodeJs - Why Express](../Chapter%2011.2%20-%20A%20Todo%20API%20with%20Plain%20NodeJs%20-%20Why%20Express/README.md) (the problems Express solves). Code for the whole backend: [DevTinder backend repository](https://github.com/akshadjaiswal/devTinder-backend).
 
 ---
 
@@ -119,7 +119,7 @@ node_modules/
 
 ## Step 3: What is Express?
 
-**Express** is a minimal **web framework** for Node.js. In [Chapter 11: Creating the Server](../Chapter%2011%20-%20Creating%20the%20Server/README.md) you built a server with the raw `http` module and wrote `if (req.url === ...)` chains by hand. Express does the repetitive parts for you:
+**Express** is a minimal **web framework** for Node.js. In [Chapter 11.2](../Chapter%2011.2%20-%20A%20Todo%20API%20with%20Plain%20NodeJs%20-%20Why%20Express/README.md) you built a whole to-do API with the raw `http` module: routing with `if` chains, splitting paths to find IDs, collecting the body chunk by chunk, setting JSON headers, catching every error yourself. Remember the "pain points" you counted there? Express does those repetitive parts for you:
 
 - **routing** by method and path, including parameters like `/user/:id`
 - **middleware**: reusable functions that run before your route handlers ([Chapter S2 05: Middlewares and Error Handlers](../Chapter%20S2%2005%20Middlewares%20and%20Error%20Handlers/README.md))

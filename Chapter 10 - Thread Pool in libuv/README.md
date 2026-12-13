@@ -253,4 +253,4 @@ Signs: response times jump for **all** endpoints at once, and timers fire late. 
 
 ## What's next
 
-That's the end of Node.js internals. Now let's use them. In [Chapter 11: Creating the Server](../Chapter%2011%20-%20Creating%20the%20Server/README.md) you'll build an HTTP server with nothing but Node.js's built-in `http` module, and learn what servers, ports and sockets really are.
+You've now seen every part of Node.js's insides, one chapter at a time: V8, modules, libuv, the event loop, the thread pool and epoll. Before we use them, let's put them on **one** map. In [Chapter 10.1: NodeJs Internals - The Full Picture](../Chapter%2010.1%20-%20NodeJs%20Internals%20-%20The%20Full%20Picture/README.md) you'll see how all the pieces connect, and follow one program and one HTTP request through every layer.

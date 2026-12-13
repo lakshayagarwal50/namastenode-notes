@@ -20,7 +20,7 @@ Time to get hands-on. In this chapter you'll install Node.js, play with it inter
 
 On [nodejs.org](https://nodejs.org/) you'll see two kinds of release:
 
-- **LTS (Long-Term Support):** stable, gets security fixes for about three years. **Choose this.**
+- **LTS (Long-Term Support):** stable, gets bug and security fixes for years (about 30 months of LTS support). **Choose this.**
 - **Current:** the newest features, but changes often. Good for experimenting, not for real projects.
 
 Installing Node.js also installs **npm**, the package manager you'll use from Season 2.
@@ -226,7 +226,7 @@ It's `global`. It holds things available everywhere, like `setTimeout`, `console
 <details>
 <summary><b>Q4.</b> What is the difference between LTS and Current releases?</summary>
 
-**Current** releases have the newest features and change often. Every even-numbered release becomes **LTS (Long-Term Support)** and gets bug and security fixes for about three years. Production apps should run on an active LTS version.
+**Current** releases have the newest features and change often. After about six months, a release is promoted to **LTS (Long-Term Support)** and gets bug and security fixes for about 30 more months. Up to Node.js 26 only the even-numbered releases became LTS; from Node.js 27 (2027) there's one major release a year and every one of them becomes LTS. Production apps should run on an active LTS version.
 
 </details>
 

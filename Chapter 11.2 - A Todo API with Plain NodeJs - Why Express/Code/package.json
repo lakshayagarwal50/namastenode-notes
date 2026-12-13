@@ -1,0 +1,11 @@
+{
+  "name": "todo-api-plain-node",
+  "version": "1.0.0",
+  "description": "A to-do REST API built with nothing but Node.js's http module (Chapter 11.2)",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  }
+}

@@ -9,7 +9,7 @@ You've learned how Node.js works inside. Now you'll build something with it: an 
 > - sockets, TCP connections and keep-alive; and how WebSockets differ
 > - what an HTTP request and response contain
 > - how to build a server with the `http` module, with simple routing and JSON responses
-> - why almost everyone uses Express instead (Season 2)
+> - a first look at why almost everyone uses Express (Chapter 11.2 shows it in full)
 >
 > **Before you start:** read [Chapter 02: JS on the Server](../Chapter%2002%20JS%20on%20the%20Server/README.md) (client and server basics). The original example is in [`Code/Server.js`](./Code/Server.js).
 
@@ -122,11 +122,13 @@ Connection: keep-alive
 
 The key parts:
 
-- **Method**: what you want to do: `GET` (read), `POST` (create), `PUT`/`PATCH` (update), `DELETE`. Season 2 covers them in [Chapter S2 04: Routing and Request handlers](../Chapter%20S2%2004%20Routing%20and%20Request%20handlers/README.md).
+- **Method**: what you want to do: `GET` (read), `POST` (create), `PUT`/`PATCH` (update), `DELETE`.
 - **Path**: which resource: `/api/user`.
 - **Headers**: metadata, like `Content-Type` (format of the body) or `Cookie`.
 - **Body**: the data itself (JSON, HTML, a file...).
-- **Status code**: the result: `200` OK, `404` Not Found, `500` Server Error... (full list in [Chapter S2 05: Middlewares and Error Handlers](../Chapter%20S2%2005%20Middlewares%20and%20Error%20Handlers/README.md)).
+- **Status code**: the result: `200` OK, `404` Not Found, `500` Server Error...
+
+This is the short version. [Chapter 11.1: How a Request Travels - HTTP Methods & Status Codes](../Chapter%2011.1%20-%20How%20a%20Request%20Travels%20-%20HTTP%20Methods%20%26%20Status%20Codes/README.md) goes through every method and status code you'll use, and follows a request from the browser all the way to your server.
 
 ---
 
@@ -199,7 +201,7 @@ Some details that matter:
 ```mermaid
 sequenceDiagram
     participant B as Browser (client)
-    participant OS as Server OS (port 3000)
+    participant OS as Server OS (port 7777)
     participant N as Node.js http server
     B->>OS: TCP handshake (once)
     B->>N: GET /getSecretData
@@ -207,18 +209,18 @@ sequenceDiagram
     N-->>B: 200 "You are a human..."
     Note over B,N: connection stays open (keep-alive)
     B->>N: GET /
-    N-->>B: 200 "server Created"
+    N-->>B: 200 "Namaste from Node.js!"
 ```
 
 <details>
 <summary><b>Walkthrough:</b> One HTTP request, from browser to Node and back</summary>
 
-1. **Arrow 1: TCP handshake.** Before any HTTP, the browser and the server's operating system open a **TCP connection** (SYN, SYN-ACK, ACK) to the server's IP and port 3000. For HTTPS, a TLS handshake follows.
-2. **Arrow 2: the request.** The browser sends text like `GET /getSecretData HTTP/1.1` plus headers. The OS sees port 3000 and hands the data to the process listening there: your Node server.
+1. **Arrow 1: TCP handshake.** Before any HTTP, the browser and the server's operating system open a **TCP connection** (SYN, SYN-ACK, ACK) to the server's IP and port 7777. For HTTPS, a TLS handshake follows.
+2. **Arrow 2: the request.** The browser sends text like `GET /getSecretData HTTP/1.1` plus headers. The OS sees port 7777 and hands the data to the process listening there: your Node server.
 3. **Arrow 3: your callback runs.** Node parses the HTTP text into a `req` object and calls the function you passed to `http.createServer(...)`, together with a `res` object for the reply.
 4. **Arrow 4: the response.** `res.end(...)` sends a status line, headers and body back over the **same connection**.
 5. **Keep-alive.** The connection is **not** closed. HTTP/1.1 keeps it open so the next request skips the handshake.
-6. **Arrows 5–6: the next request.** `GET /` travels over the existing connection, and the server replies with *"server Created"*. Fewer handshakes means faster pages.
+6. **Arrows 5–6: the next request.** `GET /` travels over the existing connection, and the server replies with *"Namaste from Node.js!"*. Fewer handshakes means faster pages.
 
 </details>
 
@@ -226,7 +228,7 @@ sequenceDiagram
 
 ## Why we use Express
 
-Look at what's missing from the server above: parsing query strings, reading a JSON **body** from a POST request (it arrives in chunks you must collect yourself), URL parameters like `/user/:id`, error handling, cookies... You'd have to write all of it, and the `if` chain gets long fast.
+Look at what's missing from the server above: parsing query strings, reading a JSON **body** from a POST request (it arrives in chunks you must collect yourself), URL parameters like `/user/:id`, error handling, cookies... You'd have to write all of it, and the `if` chain gets long fast. You'll actually write all of it in [Chapter 11.2: A Todo API with Plain NodeJs - Why Express](../Chapter%2011.2%20-%20A%20Todo%20API%20with%20Plain%20NodeJs%20-%20Why%20Express/README.md), so you know exactly what Express saves you.
 
 **Express** is a small framework built on top of the `http` module that does this for you:
 
@@ -321,4 +323,4 @@ Both are transport protocols. **TCP** is connection-based and **reliable**: data
 
 ## What's next
 
-Most servers need to **store** data somewhere: users, posts, messages. In [Chapter 12: Databases SQL and NoSQL](../Chapter%2012%20-%20Databases%20%20SQL%20and%20NoSQL/README.md) you'll get an overview of the different kinds of databases, and why DevTinder uses MongoDB.
+You've built a server and seen what a request and a response contain. Next, let's look at that conversation properly. In [Chapter 11.1: How a Request Travels - HTTP Methods & Status Codes](../Chapter%2011.1%20-%20How%20a%20Request%20Travels%20-%20HTTP%20Methods%20%26%20Status%20Codes/README.md) you'll follow one request from the browser to your server and back (DNS, IP, TCP, TLS, HTTP), and learn every HTTP method and status code you'll use in Season 2.

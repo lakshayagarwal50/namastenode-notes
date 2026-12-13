@@ -270,6 +270,7 @@ The ones you'll use most:
 |---|---|---|
 | **200** | OK | general success (GET, PATCH, login) |
 | **201** | Created | a new resource was created (signup, sending a request) |
+| **202** | Accepted | accepted, but the work happens later in the background (sending an email, processing an upload) |
 | **204** | No Content | success with no body (some deletes) |
 | **301** / **302** | Moved Permanently / Found | redirects: permanent vs temporary |
 | **304** | Not Modified | the client's cached copy is still valid |
@@ -282,6 +283,8 @@ The ones you'll use most:
 | **500** | Internal Server Error | an unexpected bug or crash on the server |
 | **502** | Bad Gateway | a proxy (like Nginx) got a bad response from the app behind it ([Chapter S3 02: Nginx and Backend Node App Development](../Chapter%20S3%2002%20Nginx%20and%20Backend%20Node%20App%20Development/README.md)) |
 | **503** | Service Unavailable | the server is overloaded or down for maintenance |
+
+Each of these, with examples and a flowchart for picking the right one, is explained in [Chapter 11.1: How a Request Travels - HTTP Methods & Status Codes](../Chapter%2011.1%20-%20How%20a%20Request%20Travels%20-%20HTTP%20Methods%20%26%20Status%20Codes/README.md#status-codes-what-happened).
 
 The **401 vs 403** difference is a favourite interview question: **401 = "who are you?"**, **403 = "I know who you are, and you can't do this."**
 

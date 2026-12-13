@@ -1,6 +1,6 @@
 # Chapter 12: Databases: SQL and NoSQL
 
-Almost every real app needs to **remember** things: users, messages, orders. A server's memory is wiped when it restarts, so data has to live in a **database**. This chapter explains what databases are, the main types, and how **SQL** and **NoSQL** databases differ, so you understand why DevTinder uses **MongoDB**.
+Almost every real app needs to **remember** things: users, messages, orders. Remember the to-do API from [Chapter 11.2](../Chapter%2011.2%20-%20A%20Todo%20API%20with%20Plain%20NodeJs%20-%20Why%20Express/README.md)? Every to-do vanished when the server restarted, because it lived in the process's memory. A server's memory is wiped when it restarts, so data has to live in a **database**. This chapter explains what databases are, the main types, and how **SQL** and **NoSQL** databases differ, so you understand why DevTinder uses **MongoDB**.
 
 > [!NOTE]
 > **In this chapter you'll learn**
@@ -10,7 +10,7 @@ Almost every real app needs to **remember** things: users, messages, orders. A s
 > - what ACID means, and what "schema" means
 > - how to choose between SQL and NoSQL
 >
-> **Before you start:** nothing special. [Chapter 11: Creating the Server](../Chapter%2011%20-%20Creating%20the%20Server/README.md) helps, because your server is what talks to the database.
+> **Before you start:** nothing special. [Chapter 11.2: A Todo API with Plain NodeJs - Why Express](../Chapter%2011.2%20-%20A%20Todo%20API%20with%20Plain%20NodeJs%20-%20Why%20Express/README.md) helps, because it ends with exactly the problem databases solve.
 
 ---
 

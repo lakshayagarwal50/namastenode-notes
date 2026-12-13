@@ -26,7 +26,7 @@ Each HTTP method expresses an **intent**. Together they cover the four **CRUD** 
 | `PATCH` | **U**pdate (partial) | yes | change only the bio: `PATCH /profile/edit` |
 | `DELETE` | **D**elete | usually no | delete a user: `DELETE /users/42` |
 
-`PUT` vs `PATCH` and idempotency are explained in [Chapter S2 02: Features, HLD LLD and Planning](../Chapter%20S2%2002%20Features%2C%20HLD%20%20LLD%20and%20Planning/README.md).
+`PUT` vs `PATCH`, idempotency, and the less common methods (`HEAD`, `OPTIONS`) are explained in [Chapter 11.1: How a Request Travels - HTTP Methods & Status Codes](../Chapter%2011.1%20-%20How%20a%20Request%20Travels%20-%20HTTP%20Methods%20%26%20Status%20Codes/README.md#http-methods-what-do-you-want-to-do). You also built every one of them by hand in [Chapter 11.2](../Chapter%2011.2%20-%20A%20Todo%20API%20with%20Plain%20NodeJs%20-%20Why%20Express/README.md); compare how much shorter they are below.
 
 Express has a function for each method:
 

@@ -169,7 +169,7 @@ In **2019**, the Node.js Foundation merged with the JS Foundation to form the **
 
 ## Node.js today
 
-Node.js releases a new major version every six months. **Even-numbered** versions (20, 22, 24...) become **LTS (Long-Term Support)** releases that get fixes for about three years. For real projects, always use an **active LTS** version. You'll install one in [Chapter 03: Let's Write the code](../Chapter%2003%20-%20Let%27s%20Write%20the%20code/README.md).
+Up to Node.js 26, a new major version came out every six months, and only the **even-numbered** ones (20, 22, 24, 26) became **LTS (Long-Term Support)** releases, with fixes for about three years in total. That's changing: starting with **Node.js 27 in April 2027**, there will be **one major release a year**, numbered after the year it ships in (27 in 2027, 28 in 2028), and **every** release becomes LTS in October of that year, with about 30 months of LTS support. Node.js 26 (April 2026) is the last release under the old schedule. Either way the advice is the same: for real projects, always use an **active LTS** version. You'll install one in [Chapter 03: Let's Write the code](../Chapter%2003%20-%20Let%27s%20Write%20the%20code/README.md).
 
 Common uses for Node.js:
 

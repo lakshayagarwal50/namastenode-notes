@@ -127,9 +127,11 @@ An **API** (Application Programming Interface) is a set of rules for how two pro
 2. **HTTP methods** say what to do with them (`GET` reads, `POST` creates...).
 3. **Stateless:** every request carries everything the server needs to handle it (including who you are, usually as a token). The server doesn't remember earlier requests. This makes servers easy to scale: any server can handle any request.
 4. **Representations:** data travels in a standard format, almost always **JSON**.
-5. **Status codes** tell the client what happened (`200` OK, `201` Created, `404` Not Found...; full list in [Chapter S2 05: Middlewares and Error Handlers](../Chapter%20S2%2005%20Middlewares%20and%20Error%20Handlers/README.md)).
+5. **Status codes** tell the client what happened (`200` OK, `201` Created, `404` Not Found...; every code you'll use is explained in [Chapter 11.1: How a Request Travels - HTTP Methods & Status Codes](../Chapter%2011.1%20-%20How%20a%20Request%20Travels%20-%20HTTP%20Methods%20%26%20Status%20Codes/README.md#status-codes-what-happened)).
 
 ### HTTP methods
+
+A quick reminder of the methods from [Chapter 11.1](../Chapter%2011.1%20-%20How%20a%20Request%20Travels%20-%20HTTP%20Methods%20%26%20Status%20Codes/README.md#http-methods-what-do-you-want-to-do), now with DevTinder examples:
 
 | Method | Meaning | Example |
 |---|---|---|
