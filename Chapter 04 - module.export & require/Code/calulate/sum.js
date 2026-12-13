@@ -1,6 +1,6 @@
 //Modules protects their variables and fucntion to leak
 console.log("Reached at the sum module")
-// var x = "Hello from Akshad"
+// var x = "Hello from Rahul"
 function calculateSum(a, b) {
     const sum = a + b;
     console.log(sum);

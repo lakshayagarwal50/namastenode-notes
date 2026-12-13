@@ -11,7 +11,7 @@
 > - how **error-handling middleware** works, and how async errors differ in Express 4 and 5
 > - the HTTP **status codes** you'll use every day
 >
-> **Before you start:** read [Chapter S2 04: Routing and Request handlers](../Chapter%20S2%2004%20Routing%20and%20Request%20handlers/README.md). Code: [DevTinder backend repository](https://github.com/akshadjaiswal/devTinder-backend).
+> **Before you start:** read [Chapter S2 04: Routing and Request handlers](../Chapter%20S2%2004%20Routing%20and%20Request%20handlers/README.md).
 
 ---
 

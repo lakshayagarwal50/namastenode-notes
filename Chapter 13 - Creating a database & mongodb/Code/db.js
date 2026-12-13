@@ -1,8 +1,9 @@
 const { MongoClient } = require("mongodb");
 const { ObjectId } = require("mongodb");
 
-//connection URL
-const url = "mongodb+srv://akshadsantoshjaiswal:rFw7NSxncTpSc7Bq@cluster0.yulixmn.mongodb.net/"
+// Connection URL: keep it out of the code. Put it in an environment variable,
+// e.g. MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/
+const url = process.env.MONGODB_URI
 const client = new MongoClient(url);
 
 const dbname = "NamsteNodejs"
@@ -14,8 +15,8 @@ async function main() {
     const collection = db.collection("User")
 
     const data = {
-        firstname: "Akshad",
-        lastname: "Jaiswal",
+        firstname: "Rahul",
+        lastname: "Sharma",
         city: "Pune",
         phoneNumber: "88526587",
     }

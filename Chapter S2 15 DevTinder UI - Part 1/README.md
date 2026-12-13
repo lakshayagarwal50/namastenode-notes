@@ -10,7 +10,7 @@ The backend is done ([Chapter S2 14: Building Feed API and Pagination](../Chapte
 > - **nested routes** and **`<Outlet />`** for a shared layout
 > - a `NavBar` and a `Footer` component
 >
-> **Before you start:** basic React (components, JSX, props, `useState`). Code: [DevTinder frontend repository](https://github.com/akshadjaiswal/devTinder-frontend).
+> **Before you start:** basic React (components, JSX, props, `useState`).
 
 ---
 

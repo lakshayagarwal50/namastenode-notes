@@ -126,7 +126,7 @@ console.log(decoded._id);
 
 ### The secret must be secret
 
-Anyone who knows the secret can **sign their own tokens** for any user ID, and log in as anyone. The original course notes hardcode a short secret (`"999@Akshad"`) in the source; once that code is on GitHub, the secret is public. Use a long random value from an environment variable ([Chapter S2 06: Database, Schema, Models & Mongoose](../Chapter%20S2%2006%20Database%2C%20Schema%2C%20Models%20%26%20Mongoose/README.md)):
+Anyone who knows the secret can **sign their own tokens** for any user ID, and log in as anyone. The original course notes hardcode a short secret (something like `"secret@123"`) in the source; once that code is on GitHub, the secret is public. Use a long random value from an environment variable ([Chapter S2 06: Database, Schema, Models & Mongoose](../Chapter%20S2%2006%20Database%2C%20Schema%2C%20Models%20%26%20Mongoose/README.md)):
 
 ```bash
 # generate once, then put it in .env as JWT_SECRET=...

@@ -157,8 +157,8 @@ sequenceDiagram
 
 ```javascript
 const result = await users.insertOne({
-  firstName: "Akshad",
-  lastName: "Jaiswal",
+  firstName: "Rahul",
+  lastName: "Sharma",
   city: "Pune",
   age: 25,
 });

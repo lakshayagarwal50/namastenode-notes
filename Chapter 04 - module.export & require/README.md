@@ -228,7 +228,7 @@ import { calculateSum, calculateMultiply } from "./calculate/index.js"; // write
 JSON needs an **import attribute** that says "this is JSON":
 
 ```javascript
-// data.json → { "name": "Akshad Jaiswal", "city": "Pune" }
+// data.json → { "name": "Rahul Sharma", "city": "Pune" }
 import data from "./data.json" with { type: "json" };
 
 console.log(data.city); // "Pune"
@@ -588,7 +588,7 @@ const { calculateSum, calculateMultiply } = require("./calculate");
 - A **JSON** file is read and parsed for you:
 
 ```javascript
-// data.json → { "name": "Akshad Jaiswal", "city": "Pune" }
+// data.json → { "name": "Rahul Sharma", "city": "Pune" }
 const data = require("./data.json");
 console.log(data.city); // "Pune"
 ```

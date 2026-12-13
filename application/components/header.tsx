@@ -12,20 +12,10 @@ export function Header() {
 
         {/* Left: attribution */}
         <p className="hidden sm:block font-mono text-[10px] tracking-widest text-muted-foreground">
-          Based on Namaste Node.js by Akshay Saini.{' '}
-          Docs by{' '}
-          <a
-            href="https://github.com/akshadjaiswal"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="author-link"
-          >
-            Akshad Jaiswal
-          </a>
-          .
+          Based on Namaste Node.js by Akshay Saini.
         </p>
 
-        {/* Right: Search + Theme + JS CTA + GitHub */}
+        {/* Right: Search + Theme + GitHub */}
         <div className="flex items-center gap-2 sm:gap-3 ml-auto">
 
           {/* Search */}
@@ -38,19 +28,9 @@ export function Header() {
           <PresetPicker />
           <ThemeToggle />
 
-          {/* JavaScript CTA */}
-          <a
-            href="https://namaste-javascript.vercel.app/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono tracking-wide border border-border hover:bg-foreground hover:text-background transition-colors duration-100"
-          >
-            Learn JavaScript →
-          </a>
-
           {/* GitHub */}
           <a
-            href="https://github.com/akshadjaiswal/Namaste-Nodejs"
+            href="https://github.com/lakshayagarwal50/namastenode-notes"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 px-2 sm:px-3 py-1.5 text-xs font-mono tracking-wide border border-border hover:bg-foreground hover:text-background transition-colors duration-100"
@@ -66,26 +46,8 @@ export function Header() {
       {/* Mobile attribution row */}
       <div className="sm:hidden flex items-center justify-between gap-3 px-4 py-2 border-t border-border-light">
         <p className="font-mono text-[10px] tracking-widest text-muted-foreground">
-          Based on Namaste Node.js by Akshay Saini.{' '}
-          Docs by{' '}
-          <a
-            href="https://github.com/akshadjaiswal"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="author-link"
-          >
-            Akshad Jaiswal
-          </a>
-          .
+          Based on Namaste Node.js by Akshay Saini.
         </p>
-        <a
-          href="https://namaste-javascript.vercel.app/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="shrink-0 font-mono text-[10px] tracking-widest author-link"
-        >
-          Learn JS →
-        </a>
       </div>
     </header>
   )
