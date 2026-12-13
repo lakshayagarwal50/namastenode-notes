@@ -13,26 +13,33 @@ if (fs.existsSync(OUTPUT_DIR)) {
 }
 fs.mkdirSync(OUTPUT_DIR, { recursive: true })
 
+// "5" → "05", "10.1" → "10.1" (only the whole-number part is padded).
+// Decimal numbers let a new chapter sit between two old ones without renumbering
+// (and so without changing any existing slug).
+function padNum(n) {
+  return n.replace(/^\d+/, (d) => d.padStart(2, '0'))
+}
+
 function dirNameToSlug(dirName) {
-  const match = dirName.match(/^Chapter\s+(S(\d)\s+)?(\d+)\s*[-–]\s*(.+)$/)
+  const match = dirName.match(/^Chapter\s+(S(\d)\s+)?(\d+(?:\.\d+)?)\s*[-–]\s*(.+)$/)
   let season, num, title
 
   if (match) {
     season = match[2] ? parseInt(match[2]) : 1
-    num = match[3].padStart(2, '0')
+    num = padNum(match[3])
     title = match[4].trim()
   } else {
-    const fallback = dirName.match(/^Chapter\s+(S(\d)\s+)?(\d+)\s+(.+)$/)
+    const fallback = dirName.match(/^Chapter\s+(S(\d)\s+)?(\d+(?:\.\d+)?)\s+(.+)$/)
     if (fallback) {
       season = fallback[2] ? parseInt(fallback[2]) : 1
-      num = fallback[3].padStart(2, '0')
+      num = padNum(fallback[3])
       title = fallback[4].trim()
     } else {
       return dirName.toLowerCase().replace(/\s+/g, '-')
     }
   }
 
-  const prefix = season === 1 ? num : `s${season}-${num}`
+  const prefix = (season === 1 ? num : `s${season}-${num}`).replace('.', '-')
   const titleSlug = title
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, '')

@@ -18,11 +18,18 @@ function getAllChapterDirs(): string[] {
     })
 }
 
+// "5" → "05", "10.1" → "10.1" (only the whole-number part is padded).
+// Decimal numbers let a new chapter sit between two old ones without renumbering
+// (and so without changing any existing slug).
+function padNum(n: string): string {
+  return n.replace(/^\d+/, (d) => d.padStart(2, '0'))
+}
+
 function getSortKey(dirName: string): { season: number; num: number } {
-  const match = dirName.match(/^Chapter\s+(S(\d)\s+)?(\d+)/)
+  const match = dirName.match(/^Chapter\s+(S(\d)\s+)?(\d+(?:\.\d+)?)/)
   if (!match) return { season: 1, num: 0 }
   const season = match[2] ? parseInt(match[2]) : 1
-  const num = parseInt(match[3])
+  const num = parseFloat(match[3])
   return { season, num }
 }
 
@@ -33,11 +40,11 @@ function parseDirName(dirName: string): {
 } {
   // Pattern: "Chapter (S2 |S3 )?(\d+)\s*[-\s]+\s*(.*)"
   const match = dirName.match(
-    /^Chapter\s+(S(\d)\s+)?(\d+)\s*[-–]\s*(.+)$/
+    /^Chapter\s+(S(\d)\s+)?(\d+(?:\.\d+)?)\s*[-–]\s*(.+)$/
   )
   if (match) {
     const season = (match[2] ? parseInt(match[2]) : 1) as 1 | 2 | 3
-    const num = match[3].padStart(2, '0')
+    const num = padNum(match[3])
     const number = season === 1 ? num : `S${season} ${num}`
     const title = match[4].trim()
     return { season, number, title }
@@ -45,11 +52,11 @@ function parseDirName(dirName: string): {
 
   // Fallback for dirs without dash separator like "Chapter S2 01 Microservices..."
   const fallback = dirName.match(
-    /^Chapter\s+(S(\d)\s+)?(\d+)\s+(.+)$/
+    /^Chapter\s+(S(\d)\s+)?(\d+(?:\.\d+)?)\s+(.+)$/
   )
   if (fallback) {
     const season = (fallback[2] ? parseInt(fallback[2]) : 1) as 1 | 2 | 3
-    const num = fallback[3].padStart(2, '0')
+    const num = padNum(fallback[3])
     const number = season === 1 ? num : `S${season} ${num}`
     const title = fallback[4].trim()
     return { season, number, title }
@@ -61,7 +68,7 @@ function parseDirName(dirName: string): {
 export function dirNameToSlug(dirName: string): string {
   const { season, number, title } = parseDirName(dirName)
   // number is "01" (season 1) or "S2 01" → prefix "01" / "s2-01"
-  const prefix = season === 1 ? number : `s${season}-${number.split(' ')[1]}`
+  const prefix = (season === 1 ? number : `s${season}-${number.split(' ')[1]}`).replace('.', '-')
   const titleSlug = title
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, '')
