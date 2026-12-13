@@ -1,12 +1,36 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getSeasons } from '@/lib/chapters'
 import { ChapterCompletionBadge } from '@/components/chapter-completion-badge'
+import { JsonLd } from '@/components/json-ld'
+import { siteDescription, siteName, siteUrl } from '@/lib/site'
+
+export const metadata: Metadata = {
+  alternates: { canonical: '/' },
+}
 
 export default function Home() {
   const seasons = getSeasons()
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'WebSite', name: siteName, url: siteUrl, description: siteDescription, inLanguage: 'en' },
+      {
+        '@type': 'ItemList',
+        name: `${siteName}: all chapters`,
+        itemListElement: seasons.flatMap((season) => season.chapters).map((ch, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name: `Chapter ${ch.number}: ${ch.title}`,
+          url: `${siteUrl}/chapters/${ch.slug}`,
+        })),
+      },
+    ],
+  }
 
   return (
     <div className="max-w-4xl mx-auto px-6 md:px-12 py-10 md:py-16">
+      <JsonLd data={structuredData} />
       {/* Hero */}
       <header className="mb-14">
         <p className="font-mono text-xs tracking-widest uppercase mb-4">

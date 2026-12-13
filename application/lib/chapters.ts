@@ -88,6 +88,35 @@ function slugify(text: string): string {
     .replace(/-+/g, '-')
 }
 
+/** Markdown to plain text, for descriptions: links keep their text, formatting goes. */
+function markdownToPlain(md: string): string {
+  return md
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, '$1$2')
+    .replace(/\*([^*]+)\*|_([^_]+)_/g, '$1$2')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * A chapter's one-line summary, for meta descriptions: the first plain
+ * paragraph after the title (every chapter opens with one), cut to about
+ * `max` characters at a word boundary.
+ */
+export function chapterSummary(content: string, max = 160): string {
+  const para = content
+    .split(/\n\s*\n/)
+    .map((b) => b.trim())
+    .find((b) => b && !/^(>|#|<|```|\||[-*] |\d+\. )/.test(b))
+  const text = markdownToPlain(para ?? '')
+  if (text.length <= max) return text
+  const cut = text.slice(0, max - 1)
+  return cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:.\s]+$/, '') + '…'
+}
+
 function computeReadTime(content: string): number {
   const words = content.trim().split(/\s+/).length
   return Math.max(1, Math.ceil(words / 200))

@@ -23,33 +23,51 @@ const jetbrains = JetBrains_Mono({
   display: 'swap',
 })
 
-import { siteUrl } from '@/lib/site'
+import { siteDescription, siteName, siteUrl } from '@/lib/site'
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
-    default: 'Namaste Node.js',
-    template: '%s — Namaste Node.js',
+    default: siteName,
+    template: `%s — ${siteName}`,
   },
-  description:
-    'Complete Node.js learning documentation — 38 chapters across 3 seasons, from fundamentals to deployment.',
+  description: siteDescription,
+  applicationName: siteName,
+  keywords: [
+    'Node.js', 'Node.js tutorial', 'Node.js internals', 'event loop', 'libuv', 'V8',
+    'Express 5', 'HTTP', 'REST API', 'MongoDB', 'Mongoose', 'JWT', 'backend', 'Namaste Node.js',
+  ],
   icons: {
     icon: '/icon.svg',
   },
-  metadataBase: new URL(siteUrl),
+  // Index everything, and let search engines and AI assistants quote freely.
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-snippet': -1,
+      'max-image-preview': 'large',
+      'max-video-preview': -1,
+    },
+  },
+  alternates: {
+    // a plain-text index of every chapter for AI tools (see app/llms.txt)
+    types: { 'text/plain': [{ url: '/llms.txt', title: 'Chapter index for AI tools' }] },
+  },
   openGraph: {
-    title: 'Namaste Node.js',
-    description:
-      'Complete Node.js learning documentation — 38 chapters across 3 seasons.',
+    title: siteName,
+    description: siteDescription,
     url: siteUrl,
-    siteName: 'Namaste Node.js',
+    siteName,
     type: 'website',
     locale: 'en_US',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Namaste Node.js',
-    description:
-      'Complete Node.js learning documentation — 38 chapters across 3 seasons.',
+    title: siteName,
+    description: siteDescription,
   },
 }
 

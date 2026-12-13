@@ -48,8 +48,10 @@ application/
 │   ├── page.tsx                # Home: hero + season grids
 │   ├── globals.css             # Tailwind base + .shiki styling + .author-link
 │   ├── error.tsx               # Error boundary (client component)
-│   ├── robots.ts               # robots.txt metadata
-│   ├── sitemap.ts              # Dynamic sitemap from getAllChapters()
+│   ├── robots.ts               # robots.txt: allow all, plus an explicit group for named search/AI crawlers
+│   ├── sitemap.ts              # Sitemap from getAllChapters()
+│   ├── llms.txt/route.ts       # /llms.txt: chapter index for AI tools (static)
+│   ├── md/[file]/route.ts      # /md/<slug>.md: each chapter as plain markdown (static)
 │   ├── opengraph-image.tsx     # OG image (site-level)
 │   └── chapters/[slug]/
 │       ├── page.tsx            # Chapter page with TOC + nav + ReadingProgress
@@ -73,6 +75,8 @@ application/
 │   ├── theme-toggle.tsx        # 'use client' — Sun/Moon icon button in header
 │   ├── preset-picker.tsx       # 'use client' — color preset menu (Classic / Paper / Dim)
 │   ├── mermaid-diagram.tsx     # 'use client' — renders ```mermaid blocks, animated, theme-aware
+│   ├── visual-diagram.tsx      # 'use client' — renders ```diagram blocks (JSON: layer stack / cycle ring)
+│   ├── json-ld.tsx             # schema.org structured data <script>
 │   ├── chapter-tabs.tsx        # 'use client' — ChapterTabs / TabPanel for <!-- tabs --> sections + shared active-tab store
 │   ├── heading-anchor.tsx      # 'use client' — copy-link-to-section icon on headings
 │   ├── complete-button.tsx     # 'use client' — "Mark Complete" toggle; shows season-complete celebration banner
@@ -85,7 +89,9 @@ application/
 ├── hooks/
 │   └── use-bookmark.ts         # useLastVisited, useBookmark, useContinueReading, useCompletedChapters hooks
 ├── lib/
-│   ├── chapters.ts             # ALL content parsing — the core of the app
+│   ├── chapters.ts             # ALL content parsing — the core of the app (+ chapterSummary())
+│   ├── site.ts                 # siteUrl, siteName, siteDescription
+│   ├── ai-markdown.ts          # chapter → plain markdown with absolute links (for /md and llms.txt)
 │   └── tabs.ts                 # Tab marker parsing (walkTabs, tabsToHtml) — shared by chapters.ts and the renderer
 ├── types/
 │   └── chapter.ts              # Chapter, ChapterMeta, Season, TocHeading interfaces
@@ -390,6 +396,21 @@ Gotchas when writing diagrams in chapter notes:
 
 This app is a port of `Namaste-JavaScript/application/`. When making structural changes, check how the JS app handles the same problem. Key difference: the JS app has a Concepts section and uses a different slug prefix (`s1-ep01-`) — this app uses bare padded numbers for Season 1.
 
+## SEO and AI access — how it works
+
+AI assistants and search engines must be able to read every chapter (Gemini once refused the site with `GOOGLE_EXTENDED_OPT_OUT`).
+
+- `robots.ts` allows everything for `*` **and** lists named crawlers (Googlebot, Google-Extended, GPTBot, ClaudeBot, PerplexityBot, ...) with an explicit `Allow: /`. Never add a `Disallow` or drop Google-Extended.
+- The root layout sets `robots` (index, follow, `max-snippet: -1`, large image previews) and a site description from `lib/site.ts`.
+- Each chapter page: description = `chapterSummary()` (the README's first paragraph after the H1, about 160 chars), canonical `/chapters/<slug>`, `og:type` article with the chapter's own `og:url`, a `<link rel="alternate" type="text/markdown">` to `/md/<slug>.md`, and JSON-LD (`TechArticle` + `BreadcrumbList`). The home page has canonical `/` and JSON-LD (`WebSite` + `ItemList` of chapters).
+- `/llms.txt` and `/md/<slug>.md` are static route handlers (`dynamic = 'force-static'`, `generateStaticParams`). In the markdown, chapter links become absolute site URLs, images point to `/chapter-images/`, and other relative files (e.g. `./Code/server.js`) point to the GitHub repo (`lib/ai-markdown.ts`).
+- So the first paragraph of every chapter README is its search/AI description: keep it a plain one- or two-sentence summary.
+- Things outside the code that can still block crawlers: Vercel Firewall / Bot Protection rules (dashboard), and Google's cached robots.txt (Search Console → robots.txt report can re-fetch it).
+
+## Hand-laid-out diagrams (```diagram) — how they work
+
+For key diagrams, a ` ```diagram ` fence holds JSON instead of Mermaid. `highlightCodeBlocks()` parses it at build time (invalid JSON fails the build) and `VisualDiagram` (`components/visual-diagram.tsx`) renders it: short labels, a colour and icon per layer, a detail panel on click, and "Step through". Two types exist: `"type": "layers"` (layer stack with item chips, optional `side` group and `up` return arrow) and `"type": "cycle"` (phases on a ring with a hub). Colours: blue, green, amber, cyan, purple, slate, rose. Icons are the keys of `ICONS` in the component (lucide). `link.href` may be a GitHub-style `../Chapter...` path. Chapter 10.1 has examples of both. Use these for signature diagrams; keep Mermaid for everyday flows, with node labels of 1–3 words.
+
 ## Do not
 
 - Do NOT move content into `application/` — it must stay sourced from the parent repo
@@ -398,6 +419,8 @@ This app is a port of `Namaste-JavaScript/application/`. When making structural 
 - Do NOT add rounded corners or box shadows — the design is intentionally sharp
 - Do NOT change the slug format — slugs are stable URLs; changing them breaks bookmarks
 - Do NOT add `Co-Authored-By: Claude` to commits in this repo
+- Do NOT block crawlers: no `Disallow` in `robots.ts`, no `noindex`, and keep Google-Extended allowed (Gemini needs it)
+- Do NOT credit or link the author of the original notes repo in the site or README; only the MIT copyright line in `LICENSE` stays, because the license requires it
 - Do NOT use `@shikijs/rehype` as a rehype plugin in the `react-markdown` pipeline — it is async and will crash with `` `runSync` finished async ``. Use Shiki's `codeToHtml()` directly to pre-process the markdown string before rendering
 - Do NOT edit `public/search-index.json` or `public/chapter-images/` manually — both are auto-generated at prebuild; `search-index.json` now includes a `content` field
 - Do NOT delete `public/fonts/PlayfairDisplay.ttf` — it is required for per-chapter OG image generation at runtime

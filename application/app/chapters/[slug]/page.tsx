@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { getAllChapters, getChapterBySlug } from '@/lib/chapters'
+import { chapterSummary, getAllChapters, getChapterBySlug } from '@/lib/chapters'
+import { siteName, siteUrl } from '@/lib/site'
+import { JsonLd } from '@/components/json-ld'
 import { MarkdownRenderer } from '@/components/markdown-renderer'
 import { TableOfContents } from '@/components/table-of-contents'
 import { ChapterNav } from '@/components/chapter-nav'
@@ -27,9 +29,31 @@ export async function generateMetadata({
   const { slug } = await params
   const chapter = getChapterBySlug(slug)
   if (!chapter) return { title: 'Chapter Not Found' }
+  const url = `/chapters/${chapter.slug}`
+  const description = chapterSummary(chapter.content)
+  const fullTitle = `${chapter.title} — ${siteName}`
   return {
     title: chapter.title,
-    description: `Chapter ${chapter.number}: ${chapter.title}`,
+    description,
+    alternates: {
+      canonical: url,
+      // the same chapter as plain markdown, for AI tools (app/md/[file]/route.ts)
+      types: { 'text/markdown': `/md/${chapter.slug}.md` },
+    },
+    openGraph: {
+      type: 'article',
+      url,
+      title: fullTitle,
+      description,
+      siteName,
+      locale: 'en_US',
+      section: chapter.seasonLabel,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: fullTitle,
+      description,
+    },
   }
 }
 
@@ -54,8 +78,36 @@ export default async function ChapterPage({
     .filter((c) => c.season === chapter.season)
     .map((c) => c.slug)
 
+  const url = `${siteUrl}/chapters/${chapter.slug}`
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'TechArticle',
+        headline: chapter.title,
+        description: chapterSummary(chapter.content),
+        url,
+        mainEntityOfPage: url,
+        inLanguage: 'en',
+        articleSection: chapter.seasonLabel,
+        position: chapter.number,
+        timeRequired: `PT${chapter.readTime}M`,
+        isPartOf: { '@type': 'WebSite', name: siteName, url: siteUrl },
+        isBasedOn: { '@type': 'Course', name: 'Namaste Node.js', provider: { '@type': 'Person', name: 'Akshay Saini' } },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: siteName, item: siteUrl },
+          { '@type': 'ListItem', position: 2, name: `Chapter ${chapter.number}: ${chapter.title}`, item: url },
+        ],
+      },
+    ],
+  }
+
   return (
     <>
+      <JsonLd data={structuredData} />
       <ReadingProgress />
       <ScrollToTop />
       <ChapterShortcuts slug={chapter.slug} />
