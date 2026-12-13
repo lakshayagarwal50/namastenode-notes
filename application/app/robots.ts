@@ -7,9 +7,11 @@ import type { MetadataRoute } from 'next'
 const namedBots = [
   // search engines
   'Googlebot',
+  'Googlebot-Image',
   'Bingbot',
   'Applebot',
   'DuckDuckBot',
+  'YandexBot',
   // Google: Gemini / AI training and grounding, other Google fetchers
   'Google-Extended',
   'GoogleOther',
@@ -21,6 +23,7 @@ const namedBots = [
   'ClaudeBot',
   'Claude-User',
   'Claude-SearchBot',
+  'anthropic-ai',
   // Perplexity
   'PerplexityBot',
   'Perplexity-User',
@@ -30,6 +33,9 @@ const namedBots = [
   'Amazonbot',
   'DuckAssistBot',
   'MistralAI-User',
+  'cohere-ai',
+  'YouBot',
+  'FacebookBot',
   'CCBot',
 ]
 
